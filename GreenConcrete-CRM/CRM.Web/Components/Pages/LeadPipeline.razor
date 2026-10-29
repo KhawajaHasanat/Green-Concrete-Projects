@@ -1,0 +1,145 @@
+@page "/leads/pipeline"
+@implements IDisposable
+@inject LeadApiService LeadSvc
+@inject NavigationManager Nav
+@inject AuthStateService Auth
+@inject ISnackbar Snackbar
+@inject CountryStateService CountryState
+
+<PageTitle>Lead Pipeline — Green Concrete CRM</PageTitle>
+
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+    <div>
+        <MudText Typo="Typo.h4" Style="font-weight:800;color:var(--text-1)">Lead Pipeline</MudText>
+        <MudText Typo="Typo.body2" Style="color:var(--text-2)">Drag and drop leads across stages.</MudText>
+    </div>
+
+</div>
+
+@if (_loading)
+{
+    <div style="padding:40px;text-align:center">
+        <MudProgressCircular Color="Color.Success" Indeterminate="true" />
+    </div>
+}
+else
+{
+    <MudDropContainer T="LeadListDto" Items="_leads" ItemsSelector="@((item,dropzone) => item.Stage.ToString() == dropzone)" ItemDropped="ItemUpdated" Class="d-flex flex-wrap flex-grow-1" Style="overflow-x:auto; padding-bottom:20px;">
+        <ChildContent>
+            @foreach (LeadStage stage in Enum.GetValues(typeof(LeadStage)))
+            {
+                <MudPaper Elevation="1" Class="ma-2 d-flex flex-column" Style="width:280px; min-width:280px; background:var(--bg-card); border:1px solid var(--border-1); border-radius:12px; height: calc(100vh - 200px);">
+                    <div style="padding:16px; border-bottom:1px solid var(--border-1); background:var(--bg-hover);">
+                        <MudText Typo="Typo.subtitle1" Style="font-weight:700;color:var(--text-1)">@stage.ToString()</MudText>
+                        <MudText Typo="Typo.caption" Style="color:var(--text-2)">
+                            @(_leads.Count(l => l.Stage == stage)) leads
+                        </MudText>
+                    </div>
+                    <MudDropZone T="LeadListDto" Identifier="@stage.ToString()" Class="flex-grow-1 pa-2" Style="overflow-y:auto; min-height: 150px;" AllowReorder="false" />
+                </MudPaper>
+            }
+        </ChildContent>
+        <ItemRenderer>
+            <MudPaper Elevation="2" Class="pa-3 my-2 cursor-pointer" Style="background:var(--bg-card); border:1px solid var(--border-1); border-radius:8px;" @onclick="@(() => Nav.NavigateTo($"leads/{context.Id}"))">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                    <MudText Typo="Typo.body1" Style="font-weight:600;color:var(--text-1)">@context.CompanyName</MudText>
+                    <MudChip T="string" Size="Size.Small" Color="@(GetScoreColor(context.Score))">@context.Score</MudChip>
+                </div>
+                <MudText Typo="Typo.body2" Style="color:var(--text-2); margin-top:4px;">
+                    <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Style="font-size:14px; margin-bottom:-2px;" /> @context.ContactName
+                </MudText>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
+                    <MudText Typo="Typo.caption" Style="color:var(--text-3)">
+                        @context.Source.ToString()
+                    </MudText>
+                    <MudText Typo="Typo.caption" Style="color:var(--text-3)">
+                        @context.CreatedAt.ToString("MMM dd")
+                    </MudText>
+                </div>
+            </MudPaper>
+        </ItemRenderer>
+    </MudDropContainer>
+}
+
+@code {
+    private List<LeadListDto> _leads = [];
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("login"); return; }
+        CountryState.OnCountryChanged += OnCountryChangedHandler;
+        await LoadLeads();
+    }
+
+    private async void OnCountryChangedHandler()
+    {
+        await LoadLeads();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        CountryState.OnCountryChanged -= OnCountryChangedHandler;
+    }
+
+    private async Task LoadLeads()
+    {
+        _loading = true;
+        StateHasChanged();
+
+        var country = string.IsNullOrEmpty(CountryState.NormalizedCountry) ? null : CountryState.NormalizedCountry;
+        var result = await LeadSvc.GetPagedAsync(country: country, page: 1, pageSize: 200);
+        if (result != null)
+        {
+            _leads = result.Items;
+        }
+        else
+        {
+            _leads = [];
+        }
+
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private async Task ItemUpdated(MudItemDropInfo<LeadListDto> dropItem)
+    {
+        if (dropItem.Item == null) return;
+
+        var originalStage = dropItem.Item.Stage;
+        var newStage = Enum.Parse<LeadStage>(dropItem.DropzoneIdentifier);
+
+        if (originalStage != newStage)
+        {
+            var idx = _leads.FindIndex(x => x.Id == dropItem.Item.Id);
+            if (idx >= 0)
+            {
+                // Optimistic UI update
+                _leads[idx] = _leads[idx] with { Stage = newStage };
+                StateHasChanged();
+
+                // API Call
+                var res = await LeadSvc.TransitionAsync(dropItem.Item.Id, newStage, "Moved via Kanban Pipeline");
+                if (res == null)
+                {
+                    // Revert if failed
+                    _leads[idx] = _leads[idx] with { Stage = originalStage };
+                    Snackbar.Add("Failed to transition lead.", Severity.Error);
+                    StateHasChanged();
+                }
+                else
+                {
+                    Snackbar.Add($"Lead moved to {newStage}", Severity.Success);
+                }
+            }
+        }
+    }
+
+    private Color GetScoreColor(int score)
+    {
+        if (score >= 80) return Color.Success;
+        if (score >= 50) return Color.Warning;
+        return Color.Default;
+    }
+}

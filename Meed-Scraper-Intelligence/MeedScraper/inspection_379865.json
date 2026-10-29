@@ -1,0 +1,73 @@
+{
+  "tabs": [
+    {
+      "text": "×",
+      "href": "",
+      "role": ""
+    },
+    {
+      "text": "MEED Projects",
+      "href": "http://www.meedprojects.com",
+      "role": ""
+    },
+    {
+      "text": "Forgot password?",
+      "href": "",
+      "role": ""
+    },
+    {
+      "text": "Not a subscriber yet? Request access",
+      "href": "https://www.meedprojects.com/request-access-to-meed-projects/?utm_campaign=7010X0000015nWUQAY",
+      "role": ""
+    },
+    {
+      "text": "OpenAthens\nSign in with OpenAthens account",
+      "href": "/Account/SignInOpenAthensAccount?ReturnUrl=https%3A%2F%2Fshib.globaldata.com%2F",
+      "role": ""
+    },
+    {
+      "text": "×",
+      "href": "",
+      "role": ""
+    }
+  ],
+  "matchedElements": [
+    {
+      "tag": "DIV",
+      "id": "success",
+      "className": "",
+      "text": "Success. A password recovery email has been sent to your registered email address. Please check your inbox for further instructions.",
+      "html": "<div id=\"success\">\n                                                        <strong>Success.</strong> A password recovery email has been sent to your registered email address. Please check your inbox for further instructions.\n                                                    </div>"
+    },
+    {
+      "tag": "DIV",
+      "id": "dvForm",
+      "className": "",
+      "text": "Username\n\n                                                        \n                                                            \n                                                            Enter your username to receive your password by email.",
+      "html": "<div id=\"dvForm\">\n                                                    <div class=\"form-group\">\n\n                                                        <label for=\"username\" class=\"col-sm-3 col-md-2 control-label\">Username</label>\n\n                                                        <div class=\""
+    },
+    {
+      "tag": "DIV",
+      "id": "",
+      "className": "form-group",
+      "text": "Username\n\n                                                        \n                                                            \n                                                            Enter your username to receive your password by email.",
+      "html": "<div class=\"form-group\">\n\n                                                        <label for=\"username\" class=\"col-sm-3 col-md-2 control-label\">Username</label>\n\n                                                        <div class=\"col-sm-9 col-md-10\">\n                                                 "
+    },
+    {
+      "tag": "DIV",
+      "id": "",
+      "className": "col-sm-9 col-md-10",
+      "text": "Enter your username to receive your password by email.",
+      "html": "<div class=\"col-sm-9 col-md-10\">\n                                                            <input name=\"emailAddress\" maxlength=\"100\" id=\"txtForgotPwdUsername\" type=\"text\" class=\"form-control\">\n                                                            <div class=\"help-block with-errors\">Enter yo"
+    },
+    {
+      "tag": "DIV",
+      "id": "",
+      "className": "help-block with-errors",
+      "text": "Enter your username to receive your password by email.",
+      "html": "<div class=\"help-block with-errors\">Enter your username to receive your password by email.</div>"
+    }
+  ],
+  "links": [],
+  "tables": []
+}

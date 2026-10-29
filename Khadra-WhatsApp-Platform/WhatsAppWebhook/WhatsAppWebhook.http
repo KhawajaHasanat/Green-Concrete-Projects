@@ -1,0 +1,42 @@
+@baseUrl = http://localhost:5050
+
+### ✅ Send welcome_01 Template — Single Number
+POST {{baseUrl}}/send-message/template
+Content-Type: application/json
+
+{
+  "to": "966558664650",
+  "templateName": "welcome_01",
+  "languageCode": "en"
+}
+
+###
+
+### ✅ Send welcome_01 Template — Bulk (Multiple Numbers)
+POST {{baseUrl}}/send-message/template/bulk
+Content-Type: application/json
+
+{
+  "numbers": [
+    "966558664650",
+    "966557315661",
+    "966556384484",
+    "966570364653"
+  ],
+  "templateName": "welcome_01",
+  "languageCode": "en"
+}
+
+###
+
+### 📋 Get All Contacts
+GET {{baseUrl}}/send-message/contacts
+Accept: application/json
+
+###
+
+### 📜 Get Message History
+GET {{baseUrl}}/send-message/history/966558664650
+Accept: application/json
+
+###

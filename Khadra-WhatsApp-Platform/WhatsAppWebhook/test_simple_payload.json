@@ -1,0 +1,10 @@
+{
+  "messaging_product": "whatsapp",
+  "recipient_type": "individual",
+  "to": "966558664650",
+  "type": "text",
+  "text": {
+    "preview_url": false,
+    "body": "Hello! This is a simple test message to confirm your number is working."
+  }
+}

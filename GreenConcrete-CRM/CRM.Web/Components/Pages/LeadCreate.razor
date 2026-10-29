@@ -1,0 +1,119 @@
+@page "/leads/new"
+@inject LeadApiService LeadSvc
+@inject CompanyApiService CompanySvc
+@inject ContactApiService ContactSvc
+@inject NavigationManager Nav
+@inject AuthStateService Auth
+@inject ISnackbar Snackbar
+
+<PageTitle>New Lead — Green Concrete CRM</PageTitle>
+
+<div style="display:flex;align-items:center;gap:16px;margin-bottom:24px;">
+    <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" OnClick='() => Nav.NavigateTo("leads")' />
+    <MudText Typo="Typo.h4" Style="font-weight:800">Create New Lead</MudText>
+</div>
+
+<MudPaper Elevation="3" Style="padding:32px;border-radius:16px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.1)">
+    <MudForm @ref="_form" @bind-IsValid="@_isValid">
+        <MudGrid>
+            <MudItem xs="12" md="6">
+                <MudSelect T="LeadSource" @bind-Value="_req.Source" Label="Lead Source" Variant="Variant.Outlined" Required="true">
+                    @foreach (LeadSource item in Enum.GetValues(typeof(LeadSource)))
+                    {
+                        <MudSelectItem Value="@item">@item.ToString()</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudTextField @bind-Value="_req.SourceDetail" Label="Source Detail (Optional)" Variant="Variant.Outlined" />
+            </MudItem>
+
+            <MudItem xs="12" md="6">
+                <MudSelect T="int?" @bind-Value="_req.CompanyId" Label="Select Company (Optional)" Variant="Variant.Outlined">
+                    <MudSelectItem T="int?" Value="null">-- None --</MudSelectItem>
+                    @foreach (var c in _companies)
+                    {
+                        <MudSelectItem T="int?" Value="@c.Id">@c.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            
+            <MudItem xs="12" md="6">
+                <MudSelect T="int?" @bind-Value="_req.ContactId" Label="Select Contact (Optional)" Variant="Variant.Outlined">
+                    <MudSelectItem T="int?" Value="null">-- None --</MudSelectItem>
+                    @foreach (var c in _contacts)
+                    {
+                        <MudSelectItem T="int?" Value="@c.Id">@c.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_req.Notes" Label="Initial Notes" Variant="Variant.Outlined" Lines="4" />
+            </MudItem>
+
+            <MudItem xs="12" Class="d-flex justify-end mt-4">
+                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="Submit" Disabled="@(!_isValid || _loading)">
+                    @if (_loading) { <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" /> }
+                    else { <span>Create Lead</span> }
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudForm>
+</MudPaper>
+
+@code {
+    private MudForm _form = null!;
+    private bool _isValid = false;
+    private bool _loading = false;
+    
+    // Use a mutable class for the form binding
+    private class CreateLeadModel
+    {
+        public LeadSource Source { get; set; } = LeadSource.Manual;
+        public string? SourceDetail { get; set; }
+        public int? CompanyId { get; set; }
+        public int? ContactId { get; set; }
+        public int? ProjectId { get; set; }
+        public string? Notes { get; set; }
+    }
+    
+    private CreateLeadModel _req = new();
+    private List<CompanyListDto> _companies = [];
+    private List<ContactListDto> _contacts = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("login"); return; }
+        
+        var comps = await CompanySvc.GetPagedAsync(pageSize: 100);
+        if (comps != null) _companies = comps.Items;
+        
+        var conts = await ContactSvc.GetPagedAsync(pageSize: 100);
+        if (conts != null) _contacts = conts.Items;
+    }
+
+    private async Task Submit()
+    {
+        await _form.Validate();
+        if (!_isValid) return;
+
+        _loading = true;
+        StateHasChanged();
+
+        var request = new CreateLeadRequest(_req.Source, _req.SourceDetail, _req.CompanyId, _req.ContactId, _req.ProjectId, _req.Notes);
+        var result = await LeadSvc.CreateAsync(request);
+
+        _loading = false;
+        
+        if (result != null)
+        {
+            Snackbar.Add("Lead created successfully!", Severity.Success);
+            Nav.NavigateTo($"leads/{result.Id}");
+        }
+        else
+        {
+            Snackbar.Add("Failed to create lead.", Severity.Error);
+        }
+    }
+}

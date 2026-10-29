@@ -1,0 +1,151 @@
+@page "/login"
+@layout EmptyLayout
+@inject AuthStateService Auth
+@inject ApiClient ApiClient
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<MudThemeProvider IsDarkMode="false" />
+
+<div style="min-height:100vh;background:linear-gradient(135deg,#0f2027 0%,#203a43 50%,#2c5364 100%);
+            display:flex;align-items:center;justify-content:center;">
+    <MudPaper Elevation="10" Style="padding:48px 40px;width:440px;border-radius:16px;
+                                    background:rgba(255,255,255,0.05);backdrop-filter:blur(20px);
+                                    border:1px solid rgba(46,204,113,0.3);">
+        <!-- Logo + Title -->
+        <div style="text-align:center;margin-bottom:32px;">
+            <div style="width:72px;height:72px;background:linear-gradient(135deg,#2ecc71,#27ae60);
+                        border-radius:50%;display:flex;align-items:center;justify-content:center;
+                        margin:0 auto 16px;box-shadow:0 8px 32px rgba(46,204,113,0.4);">
+                <MudIcon Icon="@Icons.Material.Filled.Business" Style="color:white;font-size:36px;" />
+            </div>
+            <MudText Typo="Typo.h5" Style="color:white;font-weight:700;letter-spacing:2px;">GREEN CONCRETE</MudText>
+            <MudText Typo="Typo.subtitle1" Style="color:#2ecc71;font-weight:600;letter-spacing:4px;">CRM SYSTEM</MudText>
+            <MudText Typo="Typo.caption" Style="color:rgba(255,255,255,0.5);margin-top:4px;">
+                Ready-Mix Concrete Lead Management
+            </MudText>
+        </div>
+
+        <!-- Login Form -->
+        <MudForm @ref="_form" @bind-IsValid="_isValid">
+            <MudTextField @bind-Value="_email" T="string" Label="Email Address"
+                          InputType="InputType.Email" Variant="Variant.Outlined"
+                          Required="true" RequiredError="Email is required"
+                          AdornmentIcon="@Icons.Material.Filled.Email" Adornment="Adornment.Start"
+                          Style="margin-bottom:16px;"
+                          InputStyle="color:white" LabelStyle="color:rgba(255,255,255,0.7)" />
+
+            <MudTextField @bind-Value="_password" T="string" Label="Password"
+                          InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                          Variant="Variant.Outlined" Required="true" RequiredError="Password is required"
+                          AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                          Adornment="Adornment.End" OnAdornmentClick="() => _showPassword = !_showPassword"
+                          Style="margin-bottom:24px;"
+                          InputStyle="color:white" LabelStyle="color:rgba(255,255,255,0.7)" />
+
+            <MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true"
+                       Size="Size.Large" OnClick="LoginAsync" Disabled="_loading"
+                       Style="height:52px;font-size:16px;font-weight:700;letter-spacing:1px;
+                              background:linear-gradient(135deg,#2ecc71,#27ae60);
+                              box-shadow:0 4px 20px rgba(46,204,113,0.4);">
+                @if (_loading)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="margin-right:8px" />
+                    <span>Signing In...</span>
+                }
+                else
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.Login" Style="margin-right:8px" />
+                    <span>Sign In</span>
+                }
+            </MudButton>
+        </MudForm>
+
+        <MudText Typo="Typo.caption" Style="color:rgba(255,255,255,0.3);text-align:center;display:block;margin-top:24px;">
+            © 2026 Green Concrete — CRM v1.0
+        </MudText>
+    </MudPaper>
+</div>
+
+@code {
+    private MudForm _form = null!;
+    private string _email = "admin1@greenconcrete.sa";
+    private string _password = "Admin1";
+    private bool _loading = false;
+    private bool _isValid = false;
+    private bool _showPassword = false;
+
+    protected override void OnInitialized()
+    {
+        if (Auth.IsAuthenticated)
+            Nav.NavigateTo("dashboard");
+    }
+
+    private async Task LoginAsync()
+    {
+        await _form.Validate();
+        if (!_isValid) return;
+
+        _loading = true;
+        try
+        {
+            var result = await ApiClient.LoginAsync(_email, _password);
+            if (result?.Success == true && result.Data?.Token != null)
+            {
+                // Decode role and permissions from response or JWT payload
+                var token   = result.Data.Token;
+                var payload = ParseJwtPayload(token);
+
+                var role = !string.IsNullOrWhiteSpace(result.Data.Role) 
+                    ? result.Data.Role 
+                    : (payload.TryGetValue("role", out var r) ? r : "Sales");
+
+                var name = !string.IsNullOrWhiteSpace(result.Data.FullName) 
+                    ? result.Data.FullName 
+                    : (payload.TryGetValue("name", out var n) ? n : (payload.TryGetValue("fullName", out var fn) ? fn : null));
+
+                var email = !string.IsNullOrWhiteSpace(result.Data.Email) 
+                    ? result.Data.Email 
+                    : _email;
+
+                List<string>? allowedPages = result.Data.AllowedPages;
+                if (allowedPages == null && payload.TryGetValue("allowedPages", out var ap) && !string.IsNullOrEmpty(ap))
+                {
+                    try { allowedPages = System.Text.Json.JsonSerializer.Deserialize<List<string>>(ap); } catch { }
+                }
+
+                Auth.SetToken(token, email, role, name, allowedPages);
+                Nav.NavigateTo("dashboard");
+            }
+            else
+            {
+                var msg = result?.Errors?.FirstOrDefault() ?? "Invalid email or password. Please try again.";
+                Snackbar.Add(msg, Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Connection error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static Dictionary<string, string> ParseJwtPayload(string token)
+    {
+        try
+        {
+            var parts   = token.Split('.');
+            if (parts.Length < 2) return [];
+            var payload = parts[1];
+            // Pad base64url
+            payload = payload.Replace('-', '+').Replace('_', '/');
+            while (payload.Length % 4 != 0) payload += "=";
+            var json    = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(payload));
+            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [];
+        }
+        catch { return []; }
+    }
+}

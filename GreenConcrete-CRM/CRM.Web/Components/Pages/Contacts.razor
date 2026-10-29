@@ -1,0 +1,319 @@
+@page "/contacts"
+@implements IDisposable
+@inject ContactApiService ContactSvc
+@inject NavigationManager Nav
+@inject AuthStateService Auth
+@inject CountryStateService CountryState
+@inject WhatsAppService WhatsAppSvc
+@using CRM.Web.Modules.Telephony
+
+<PageTitle>Contacts — Green Concrete CRM</PageTitle>
+
+<!-- Top Header with Title and Country Filters -->
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+    <div>
+        <MudText Typo="Typo.h4" Style="font-weight:800;color:var(--text-1);letter-spacing:-0.02em;">Contacts</MudText>
+        <MudText Typo="Typo.body2" Style="color:var(--text-2);font-weight:500;">Stakeholder Decision Makers, Procurement Officers & Project Managers.</MudText>
+    </div>
+
+    <!-- Country Filter Tabs -->
+    <div style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.65);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:4px;border-radius:12px;border:1px solid rgba(255,255,255,0.40);box-shadow:0 2px 10px rgba(0,0,0,0.04);">
+        <button type="button" @onclick='() => SetCountryFilter("")' 
+                style="@GetCountryTabStyle("")">
+            🌐 All Countries
+        </button>
+        <button type="button" @onclick='() => SetCountryFilter("SA")' 
+                style='@GetCountryTabStyle("SA")'>
+            🇸🇦 Saudi Arabia (KSA)
+        </button>
+        <button type="button" @onclick='() => SetCountryFilter("AE")' 
+                style='@GetCountryTabStyle("AE")'>
+            🇦🇪 UAE
+        </button>
+        <button type="button" @onclick='() => SetCountryFilter("EG")' 
+                style='@GetCountryTabStyle("EG")'>
+            🇪🇬 Egypt
+        </button>
+    </div>
+</div>
+
+<!-- Table Card Wrapper with Frosted Glass -->
+<MudPaper Elevation="0" Style="border-radius:16px;overflow:hidden;background:rgba(255,255,255,0.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.40);box-shadow:0 4px 24px rgba(0,0,0,0.06);">
+    <!-- Filter Toolbar -->
+    <div style="padding:16px 20px;border-bottom:1px solid rgba(0,0,0,0.06);background:rgba(255,255,255,0.30);display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <div style="width:320px;max-width:100%;">
+            <MudTextField @bind-Value="_search" T="string" Placeholder="Search contact name, phone, company..."
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="true" DebounceInterval="350"
+                          OnDebounceIntervalElapsed="LoadContacts" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          Style="background:rgba(255,255,255,0.85);border-radius:10px;" />
+        </div>
+        <div style="margin-left:auto;color:var(--text-3);font-size:13px;font-weight:600;">
+            @if (!_loading)
+            {
+                <span>Showing @_contacts.Count contacts (Page @_page of @_totalPages)</span>
+            }
+        </div>
+    </div>
+
+    @if (_loading)
+    {
+        <div style="padding:60px;text-align:center;">
+            <MudProgressCircular Color="Color.Success" Indeterminate="true" Size="Size.Large" />
+            <MudText Style="margin-top:16px;color:var(--text-2);font-weight:600;">Loading contact list...</MudText>
+        </div>
+    }
+    else if (_contacts.Count == 0)
+    {
+        <div style="padding:60px;text-align:center;color:var(--text-3)">
+            <MudIcon Icon="@Icons.Material.Filled.PersonOff" Style="font-size:56px;margin-bottom:16px;opacity:0.6;" />
+            <MudText Typo="Typo.h6" Style="color:var(--text-2);font-weight:700;">No contacts found</MudText>
+            <MudText Typo="Typo.body2" Style="color:var(--text-3);">Try adjusting your search query or selecting a different country filter.</MudText>
+        </div>
+    }
+    else
+    {
+        <MudTable Items="_contacts" Dense="true" Hover="true" FixedHeader="true"
+                  Height="calc(100vh - 350px)" Style="background:transparent !important;"
+                  RowClassFunc="@((c, _) => "mud-table-row-hover")"
+                  OnRowClick="@((TableRowClickEventArgs<ContactListDto> args) => Nav.NavigateTo($"contacts/{args.Item.Id}"))">
+            <HeaderContent>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;">Contact Name</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;">Company</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;">Country</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;">Role / Title</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;">Phone</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;">Email</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;text-align:right;">Quick Outreach</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Contact Name">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg, #10b981, #06b6d4);display:flex;align-items:center;justify-content:center;color:#ffffff;font-weight:800;font-size:13px;flex-shrink:0;box-shadow:0 2px 6px rgba(16,185,129,0.3);">
+                            @(string.IsNullOrWhiteSpace(context.Name) ? "U" : context.Name.Trim().Substring(0, 1).ToUpper())
+                        </div>
+                        <div>
+                            <span style="font-weight:700;color:var(--text-1);font-size:13.5px;display:block;">
+                                @context.Name
+                            </span>
+                            @if (!string.IsNullOrEmpty(context.Title))
+                            {
+                                <span style="font-size:11px;color:var(--text-3);font-weight:500;">
+                                    @context.Title
+                                </span>
+                            }
+                        </div>
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="Company">
+                    <a href="companies/@context.CompanyId" @onclick:stopPropagation="true" style="font-weight:600;color:var(--text-1);font-size:12.5px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+                        <MudIcon Icon="@Icons.Material.Filled.Business" Style="font-size:14px;color:var(--text-3);" />
+                        @context.CompanyName
+                    </a>
+                </MudTd>
+                <MudTd DataLabel="Country">
+                    @{
+                        var badge = GetCountryBadgeInfo(context.Country);
+                    }
+                    <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;@badge.Style">
+                        <span>@badge.Flag</span>
+                        <span>@badge.Code</span>
+                    </span>
+                </MudTd>
+                <MudTd DataLabel="Role / Title">
+                    <span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;background:rgba(16,185,129,0.12);color:#059669;border:1px solid rgba(16,185,129,0.25);">
+                        @context.Role.ToString()
+                    </span>
+                </MudTd>
+                <MudTd DataLabel="Phone">
+                    @if (!string.IsNullOrEmpty(context.Phone))
+                    {
+                        <a href="@($"/calling-module?number={TelephonyService.SanitizeNumber(context.Phone)}&name={Uri.EscapeDataString(context.Name ?? "Contact")}")" 
+                           @onclick:stopPropagation="true" 
+                           title="Call with PBX Softphone (+@TelephonyService.SanitizeNumber(context.Phone))"
+                           style="color:var(--text-1);font-weight:700;font-size:12.5px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:6px;background:rgba(16,185,129,0.10);border:1px solid rgba(16,185,129,0.25);">
+                            <MudIcon Icon="@Icons.Material.Filled.Phone" Style="font-size:14px;color:#10b981;" />
+                            @PhoneFormatter.Format(context.Phone)
+                        </a>
+                    }
+                    else
+                    {
+                        <span style="color:var(--text-3);font-size:12px;">—</span>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Email">
+                    @if (!string.IsNullOrEmpty(context.Email))
+                    {
+                        <a href="mailto:@context.Email" @onclick:stopPropagation="true" style="color:#0284c7;font-weight:500;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+                            <MudIcon Icon="@Icons.Material.Filled.Email" Style="font-size:14px;color:#0284c7;" />
+                            @context.Email
+                        </a>
+                    }
+                    else
+                    {
+                        <span style="color:var(--text-3);font-size:12px;">—</span>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Quick Outreach" Style="text-align:right;">
+                    <div style="display:inline-flex;gap:6px;align-items:center;">
+                        @if (!string.IsNullOrEmpty(context.Phone))
+                        {
+                            <a href="@($"/calling-module?number={TelephonyService.SanitizeNumber(context.Phone)}&name={Uri.EscapeDataString(context.Name ?? "Contact")}")" 
+                               @onclick:stopPropagation="true" title="Call with PBX Softphone"
+                               style="width:28px;height:28px;border-radius:6px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.25);display:flex;align-items:center;justify-content:center;color:#10b981;text-decoration:none;">
+                                <MudIcon Icon="@Icons.Material.Filled.Phone" Style="font-size:14px;" />
+                            </a>
+                            <button type="button" @onclick="@(() => WhatsAppSvc.OpenWhatsAppOrShowDialogAsync(context.Phone, context.Name, context.Email, context.Id))"
+                                    @onclick:stopPropagation="true" title="WhatsApp"
+                                    style="width:28px;height:28px;border-radius:6px;background:rgba(37,211,102,0.12);border:1px solid rgba(37,211,102,0.30);display:inline-flex;align-items:center;justify-content:center;color:#25D366;cursor:pointer;">
+                                <MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Style="font-size:14px;" />
+                            </button>
+                        }
+                        @if (!string.IsNullOrEmpty(context.Email))
+                        {
+                            <a href="mailto:@context.Email" @onclick:stopPropagation="true" title="Email"
+                               style="width:28px;height:28px;border-radius:6px;background:rgba(2,132,199,0.12);border:1px solid rgba(2,132,199,0.25);display:flex;align-items:center;justify-content:center;color:#0284c7;text-decoration:none;">
+                                <MudIcon Icon="@Icons.Material.Filled.Email" Style="font-size:14px;" />
+                            </a>
+                        }
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success"
+                                   Style="text-transform:none;border-radius:8px;font-weight:700;font-size:11px;padding:3px 10px;"
+                                   OnClick="@(() => Nav.NavigateTo($"companies/{context.CompanyId}"))">
+                            View Company
+                        </MudButton>
+                    </div>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+
+        @if (_totalPages > 1)
+        {
+            <div style="display:flex;justify-content:center;align-items:center;padding:14px;border-top:1px solid rgba(0,0,0,0.06);background:rgba(255,255,255,0.30);">
+                <MudPagination Count="_totalPages" Selected="_page" Color="Color.Success"
+                               BoundaryCount="1" MiddleCount="5"
+                               SelectedChanged="OnPageChanged" />
+            </div>
+        }
+    }
+</MudPaper>
+
+@code {
+    private List<ContactListDto> _contacts = [];
+    private bool _loading = true;
+    private string _search = "";
+    private int _page = 1;
+    private int _pageSize = 25;
+    private int _totalPages = 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("login"); return; }
+        CountryState.OnCountryChanged += OnCountryChangedHandler;
+        await LoadContacts();
+    }
+
+    private async void OnCountryChangedHandler()
+    {
+        _page = 1;
+        await LoadContacts();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        CountryState.OnCountryChanged -= OnCountryChangedHandler;
+    }
+
+    private void SetCountryFilter(string country)
+    {
+        CountryState.SetCountry(country);
+    }
+
+    private async Task LoadContacts()
+    {
+        _loading = true;
+        StateHasChanged();
+
+        try
+        {
+            var country = string.IsNullOrEmpty(CountryState.NormalizedCountry) ? null : CountryState.NormalizedCountry;
+            var result = await ContactSvc.GetPagedAsync(
+                search: _search, 
+                country: country, 
+                page: _page, 
+                pageSize: _pageSize
+            );
+
+            if (result != null)
+            {
+                _contacts = result.Items;
+                _totalPages = result.TotalPages;
+            }
+            else
+            {
+                _contacts = [];
+                _totalPages = 1;
+            }
+        }
+        catch
+        {
+            _contacts = [];
+            _totalPages = 1;
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private string GetCountryTabStyle(string code)
+    {
+        var normalized = CountryState.Normalize(code);
+        bool isSelected = CountryState.NormalizedCountry == normalized;
+        return isSelected
+            ? "padding:6px 14px;border-radius:8px;font-size:12px;font-weight:700;background:#10b981;color:#ffffff;border:none;cursor:pointer;transition:all .2s;"
+            : "padding:6px 14px;border-radius:8px;font-size:12px;font-weight:600;background:transparent;color:var(--text-2);border:none;cursor:pointer;transition:all .2s;";
+    }
+
+    private async Task OnPageChanged(int page)
+    {
+        _page = page;
+        await LoadContacts();
+    }
+
+    private string CleanPhoneForWhatsApp(string phone)
+    {
+        return System.Text.RegularExpressions.Regex.Replace(phone, @"[^\d]", "");
+    }
+
+    private string GetCountryTabStyle(bool active)
+    {
+        if (active)
+        {
+            return "padding:6px 14px;border-radius:9px;font-size:12.5px;font-weight:700;background:#10b981;color:#ffffff;border:none;cursor:pointer;box-shadow:0 2px 8px rgba(16,185,129,0.35);transition:all 0.2s;";
+        }
+        return "padding:6px 14px;border-radius:9px;font-size:12.5px;font-weight:600;background:transparent;color:var(--text-2);border:none;cursor:pointer;transition:all 0.2s;";
+    }
+
+    private (string Flag, string Code, string Style) GetCountryBadgeInfo(string? country)
+    {
+        var c = (country ?? "").Trim().ToUpper();
+        if (c == "SA" || c == "KSA" || c.Contains("SAUDI"))
+            return ("🇸🇦", "SA KSA", "background:#10b981;color:#ffffff;box-shadow:0 2px 6px rgba(16,185,129,0.3);");
+        if (c == "AE" || c == "UAE" || c.Contains("EMIRATES") || c.Contains("DUBAI"))
+            return ("🇦🇪", "AE UAE", "background:#0284c7;color:#ffffff;box-shadow:0 2px 6px rgba(2,132,199,0.3);");
+        if (c == "EG" || c == "EGYPT" || c.Contains("CAIRO"))
+            return ("🇪🇬", "EG Egypt", "background:#d97706;color:#ffffff;box-shadow:0 2px 6px rgba(217,119,6,0.3);");
+        if (c == "JO" || c.Contains("JORDAN") || c.Contains("AMMAN"))
+            return ("🇯🇴", "JO Jordan", "background:#0d9488;color:#ffffff;box-shadow:0 2px 6px rgba(13,148,136,0.3);");
+        if (c == "IQ" || c.Contains("IRAQ") || c.Contains("BAGHDAD") || c.Contains("BASRA"))
+            return ("🇮🇶", "IQ Iraq", "background:#9333ea;color:#ffffff;box-shadow:0 2px 6px rgba(147,51,234,0.3);");
+        if (c == "LB" || c.Contains("LEBANON") || c.Contains("BEIRUT"))
+            return ("🇱🇧", "LB Lebanon", "background:#4f46e5;color:#ffffff;box-shadow:0 2px 6px rgba(79,70,229,0.3);");
+        if (c == "SY" || c.Contains("SYRIA") || c.Contains("DAMASCUS"))
+            return ("🇸🇾", "SY Syria", "background:#e11d48;color:#ffffff;box-shadow:0 2px 6px rgba(225,29,72,0.3);");
+
+        return ("🌐", string.IsNullOrEmpty(c) ? "GCC" : c, "background:rgba(100,116,139,0.12);color:#475569;");
+    }
+}

@@ -1,0 +1,1496 @@
+@page "/calling-module"
+@page "/telephony-test"
+@rendermode InteractiveServer
+@using CRM.Web.Modules.Telephony
+@inject TelephonyService Telephony
+@inject CRM.Web.Services.IAiChatService KhadraAi
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+@inject AuthStateService Auth
+@implements IDisposable
+
+<PageTitle>Calling Module — AION ERP</PageTitle>
+
+<div class="animate-fade-up" style="max-width: 1400px; margin: 0 auto;">
+
+    <!-- ═══════════════════════════════════════════════════════════
+         1. WELCOME BANNER (Matches Dashboard Style & Gradient)
+         ═══════════════════════════════════════════════════════════ -->
+    <div class="dash-welcome-wrap animate-fade-up" style="animation-delay: 0s; margin-bottom: 24px;">
+        <div class="dash-welcome">
+            <!-- Decorative ambient blobs -->
+            <div class="dash-welcome-blobs"></div>
+
+            <!-- Left: Module Title & Badges (Removed 'Extension 1007') -->
+            <div class="dash-welcome-left">
+                <div class="dash-welcome-text">
+                    <h1>ExaCall Softphone &amp; Calling Engine 📞</h1>
+                    <p>Always-On WebRTC Gateway &bull; Sub-Second Outbound Dialing &bull; Saudi Telecom Routing</p>
+                </div>
+                <!-- Status Pills -->
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px;">
+                    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: rgba(16,185,129,0.18); border: 1px solid rgba(16,185,129,0.35); color: #10b981; font-size: 0.78rem; font-weight: 700;">
+                        <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981; display: inline-block;"></span>
+                        Always-On Daemon Active (Port 5300)
+                    </span>
+                    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: rgba(59,130,246,0.18); border: 1px solid rgba(59,130,246,0.35); color: #60a5fa; font-size: 0.78rem; font-weight: 700;">
+                        ⚡ Sub-Second Response (&lt; 250ms)
+                    </span>
+                    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: rgba(245,158,11,0.18); border: 1px solid rgba(245,158,11,0.35); color: #fbbf24; font-size: 0.78rem; font-weight: 700;">
+                        🇸🇦 KSA Trunk Routing
+                    </span>
+                </div>
+            </div>
+
+            <!-- Right: Module State Switch & Quick Launch -->
+            <div class="dash-topstrip">
+                <div style="display: flex; align-items: center; gap: 14px; background: rgba(255,255,255,0.10); padding: 10px 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.18); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);">
+                    <div style="text-align: right;">
+                        <div style="font-size: 0.68rem; font-weight: 700; color: rgba(255,255,255,0.75); text-transform: uppercase; letter-spacing: 0.08em;">Module State</div>
+                        <div style="font-size: 0.95rem; font-weight: 800; color: @(Telephony.IsEnabled ? "#10b981" : "#ef4444");">
+                            @(Telephony.IsEnabled ? "● Active & Ready" : "○ Offline / Disabled")
+                        </div>
+                    </div>
+                    <MudSwitch T="bool" Value="@Telephony.IsEnabled" ValueChanged="@((bool val) => OnToggleModule(val))" Color="Color.Success" />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         2. KPI STAT CARDS ROW (Frosted Glass — Matches Dashboard)
+         ═══════════════════════════════════════════════════════════ -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
+
+        <!-- Card 1: Total Calls -->
+        <div class="dash-glass-card animate-fade-up" style="padding: 20px; animation-delay: 0.1s; cursor: pointer;" @onclick='() => _selectedFilterTab = "all"'>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div>
+                    <div style="font-size: .75rem; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em;">Total Outbound Calls</div>
+                    <div style="font-size: 1.8rem; font-weight: 800; color: #3b82f6; margin: 6px 0 2px;">@Telephony.GetTotalCallsCount()</div>
+                </div>
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(59,130,246,0.18); display: flex; align-items: center; justify-content: center; color: #3b82f6;">
+                    <MudIcon Icon="@Icons.Material.Filled.PermPhoneMsg" Size="Size.Small" />
+                </div>
+            </div>
+            <div style="font-size: .75rem; font-weight: 600; color: var(--text-2); margin-top: 4px;">● Lifetime calling logs recorded</div>
+        </div>
+
+        <!-- Card 2: Interested Leads -->
+        <div class="dash-glass-card animate-fade-up" style="padding: 20px; animation-delay: 0.2s; cursor: pointer;" @onclick='() => _selectedFilterTab = "interested"'>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div>
+                    <div style="font-size: .75rem; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em;">Interested Leads</div>
+                    <div style="font-size: 1.8rem; font-weight: 800; color: #10b981; margin: 6px 0 2px;">@Telephony.GetInterestedCount()</div>
+                </div>
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(16,185,129,0.18); display: flex; align-items: center; justify-content: center; color: #10b981;">
+                    <MudIcon Icon="@Icons.Material.Filled.ThumbUp" Size="Size.Small" />
+                </div>
+            </div>
+            <div style="font-size: .75rem; font-weight: 700; color: #10b981; margin-top: 4px;">
+                @(Telephony.GetTotalCallsCount() > 0 ? $"{(int)Math.Round((double)Telephony.GetInterestedCount() / Telephony.GetTotalCallsCount() * 100)}% Conversion / Interest" : "Ready for quotation")
+            </div>
+        </div>
+
+        <!-- Card 3: Follow-Up Required -->
+        <div class="dash-glass-card animate-fade-up" style="padding: 20px; animation-delay: 0.3s; cursor: pointer;" @onclick='() => _selectedFilterTab = "followup"'>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div>
+                    <div style="font-size: .75rem; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em;">Follow-Up Required</div>
+                    <div style="font-size: 1.8rem; font-weight: 800; color: #f59e0b; margin: 6px 0 2px;">@Telephony.GetFollowUpCount()</div>
+                </div>
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(245,158,11,0.18); display: flex; align-items: center; justify-content: center; color: #f59e0b;">
+                    <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
+                </div>
+            </div>
+            <div style="font-size: .75rem; font-weight: 600; color: #d97706; margin-top: 4px;">Pending callbacks &amp; proposals</div>
+        </div>
+
+        <!-- Card 4: Not Interested -->
+        <div class="dash-glass-card animate-fade-up" style="padding: 20px; animation-delay: 0.4s; cursor: pointer;" @onclick='() => _selectedFilterTab = "notinterested"'>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div>
+                    <div style="font-size: .75rem; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em;">Not Interested</div>
+                    <div style="font-size: 1.8rem; font-weight: 800; color: #ef4444; margin: 6px 0 2px;">@Telephony.GetNotInterestedCount()</div>
+                </div>
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(239,68,68,0.18); display: flex; align-items: center; justify-content: center; color: #ef4444;">
+                    <MudIcon Icon="@Icons.Material.Filled.ThumbDown" Size="Size.Small" />
+                </div>
+            </div>
+            <div style="font-size: .75rem; font-weight: 600; color: #ef4444; margin-top: 4px;">Disqualified or declined</div>
+        </div>
+
+    </div>
+
+    @if (!Telephony.IsEnabled)
+    {
+        <div class="dash-glass-card animate-fade-up" style="padding: 40px; text-align: center; margin-bottom: 24px;">
+            <div style="width: 56px; height: 56px; border-radius: 50%; background: rgba(239,68,68,0.15); display: flex; align-items: center; justify-content: center; color: #ef4444; margin: 0 auto 16px;">
+                <MudIcon Icon="@Icons.Material.Filled.PhoneDisabled" Size="Size.Medium" />
+            </div>
+            <h3 style="margin-top: 0; font-weight: 800; color: var(--text-1); font-size: 1.3rem;">Calling Module is Currently Offline</h3>
+            <p style="margin-bottom: 20px; font-size: 0.92rem; color: var(--text-2); max-width: 540px; margin-left: auto; margin-right: auto;">
+                The telephony gateway is currently paused. Activate the module switch above to connect directly to the ExaCall WebRTC PBX softphone engine.
+            </p>
+            <button type="button" @onclick="@(() => OnToggleModule(true))"
+                    style="padding: 10px 24px; border-radius: 12px; border: none; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; font-weight: 700; font-size: 0.92rem; cursor: pointer; box-shadow: 0 4px 14px rgba(16,185,129,0.35);">
+                ⚡ Activate Calling Engine
+            </button>
+        </div>
+    }
+    else
+    {
+        <!-- ═══════════════════════════════════════════════════════════
+             3. MAIN WORKSPACE: DIALER & CALL ACTIVITY
+             ═══════════════════════════════════════════════════════════ -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 24px; margin-bottom: 20px;">
+
+            <!-- ── COLUMN 1: Glass Softphone Dialer ── -->
+            <div class="dash-glass-card animate-fade-up" style="padding: 28px; display: flex; flex-direction: column; align-items: center; animation-delay: 0.5s;">
+
+                <!-- Readiness Strip (Removed 'Ext: 1007') -->
+                <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; padding: 10px 16px; background: rgba(16,185,129,0.12); border-radius: 12px; border: 1px solid rgba(16,185,129,0.25);">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="font-size: 0.82rem; font-weight: 800; color: var(--text-1);">Saudi Ready-Mix PBX</span>
+                        <span style="font-size: 0.72rem; color: var(--text-3);">(Direct Trunk Line)</span>
+                    </div>
+                    <span style="font-size: 0.72rem; font-weight: 700; color: #10b981; background: rgba(16,185,129,0.18); padding: 3px 10px; border-radius: 20px; border: 1px solid rgba(16,185,129,0.3);">
+                        ⚡ Instant Dial Ready
+                    </span>
+                </div>
+
+                <!-- Number Display Field -->
+                <div style="width: 100%; margin-bottom: 22px;">
+                    <div style="position: relative;">
+                        <input type="text"
+                               @bind="_targetNumber"
+                               @bind:event="oninput"
+                               placeholder="e.g. +966558664650"
+                               style="width: 100%; height: 54px; padding: 0 16px 0 48px; background: rgba(255,255,255,0.45); border: 1px solid var(--border-1); border-radius: 14px; color: var(--text-1); font-size: 1.3rem; font-weight: 800; letter-spacing: 0.04em; outline: none; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: border-color .15s ease;" />
+                        <span style="position: absolute; left: 16px; top: 15px; color: #10b981; font-size: 20px;">📞</span>
+                        @if (!string.IsNullOrEmpty(_targetNumber))
+                        {
+                            <button type="button" @onclick="ClearNumber"
+                                    style="position: absolute; right: 14px; top: 15px; border: none; background: transparent; color: var(--text-3); cursor: pointer; font-size: 16px;">
+                                ✕
+                            </button>
+                        }
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding: 0 4px;">
+                        <span style="font-size: 0.75rem; color: var(--text-3); font-weight: 600;">Dial Format:</span>
+                        <div style="display: flex; gap: 6px; align-items: center;">
+                            <button type="button" @onclick='() => _targetNumber = "+966558664650"'
+                                    style="border: 1px solid var(--border-1); background: rgba(255,255,255,0.7); border-radius: 6px; padding: 2px 8px; font-size: 0.72rem; font-weight: 700; cursor: pointer; color: var(--text-2);"
+                                    title="Set international format (+966)">
+                                🌐 +966
+                            </button>
+                            <button type="button" @onclick='() => _targetNumber = "0558664650"'
+                                    style="border: 1px solid var(--border-1); background: rgba(255,255,255,0.7); border-radius: 6px; padding: 2px 8px; font-size: 0.72rem; font-weight: 700; cursor: pointer; color: var(--text-2);"
+                                    title="Set national format (05)">
+                                🇸🇦 05
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sleek Frosted Glass Keypad -->
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; max-width: 310px; margin-bottom: 22px;">
+                    @foreach (var key in _keypadKeys)
+                    {
+                        <button type="button" @onclick="() => AppendDigit(key.Digit)"
+                                style="height: 56px; border-radius: 14px; border: 1px solid var(--border-1); background: rgba(255,255,255,0.40); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--text-1); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all .15s ease; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
+                            <span style="font-size: 1.25rem; font-weight: 800; line-height: 1;">@key.Digit</span>
+                            @if (!string.IsNullOrEmpty(key.Letters))
+                            {
+                                <span style="font-size: 0.55rem; color: var(--text-3); font-weight: 700; letter-spacing: 0.05em; margin-top: 2px;">@key.Letters</span>
+                            }
+                        </button>
+                    }
+                </div>
+
+                <!-- Action Controls: Instant Call, Hang Up & Device Dial -->
+                <div style="display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 320px;">
+                    <div style="display: flex; gap: 10px; width: 100%;">
+                        <!-- Backspace button -->
+                        <button type="button" @onclick="Backspace"
+                                style="width: 52px; height: 52px; border-radius: 14px; border: 1px solid var(--border-1); background: rgba(255,255,255,0.45); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; color: var(--text-2); font-size: 18px; cursor: pointer; transition: all .15s ease;"
+                                title="Backspace">
+                            ⌫
+                        </button>
+
+                        <!-- Instant Call Button -->
+                        <button type="button" @onclick="LaunchCall"
+                                disabled="@_isCalling"
+                                style="flex: 1; height: 52px; border-radius: 14px; border: none; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 1.0rem; cursor: pointer; box-shadow: 0 4px 16px rgba(16,185,129,0.4); transition: transform .15s ease;">
+                            @if (_isCalling)
+                            {
+                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="color: white;" />
+                                <span>Calling...</span>
+                            }
+                            else
+                            {
+                                <span>📞 Instant Call</span>
+                            }
+                        </button>
+
+                        <!-- Hangup button -->
+                        <button type="button" @onclick="HangupCall"
+                                style="width: 52px; height: 52px; border-radius: 14px; border: none; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: white; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; box-shadow: 0 4px 14px rgba(239,68,68,0.35); transition: transform .15s ease;"
+                                title="Hang Up Call">
+                            📴
+                        </button>
+                    </div>
+
+
+                    <!-- Interactive IVR Call Row + Settings Toggle -->
+                    <div style="display: flex; gap: 8px; width: 100%;">
+                        <button type="button" @onclick="LaunchIvrCall"
+                                disabled="@(_isCalling || _isUpdatingVoice || _isGeneratingCustomAudio || _isConvoCalling)"
+                                style="flex: 1; height: 50px; border-radius: 14px; border: none; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: white; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 0.88rem; cursor: pointer; box-shadow: 0 4px 16px rgba(99,102,241,0.35); transition: transform .15s ease;"
+                                title="Auto-dial lead, play automated value pitch, and route Key 1 (Live Agent) or Key 2 (WhatsApp Catalog)">
+                            @if (_isIvrCalling)
+                            {
+                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="color: white;" />
+                                <span>IVR Active (@GetVoiceShortName(_selectedVoiceId))...</span>
+                            }
+                            else
+                            {
+                                <span>🤖 Interactive IVR Call (@GetVoiceShortName(_selectedVoiceId))</span>
+                            }
+                        </button>
+
+                        <!-- Settings Toggle Button (Show/Collapse IVR Studio) -->
+                        <button type="button" @onclick="ToggleIvrSettings"
+                                style="width: 50px; height: 50px; border-radius: 14px; border: 1px solid @(_showIvrSettings ? "#4f46e5" : "rgba(99,102,241,0.35)"); background: @(_showIvrSettings ? "rgba(99,102,241,0.18)" : "rgba(255,255,255,0.75)"); color: #4f46e5; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; transition: all .2s ease; flex-shrink: 0; box-shadow: @(_showIvrSettings ? "0 0 0 2px rgba(99,102,241,0.25)" : "none");"
+                                title="@(_showIvrSettings ? "Hide IVR Script & Voice Settings" : "Configure IVR Voice & Script Settings")">
+                            ⚙️
+                        </button>
+                    </div>
+
+                    <!-- ── AI Conversational Bot Row with Language Selector ── -->
+                    <div style="display: flex; gap: 8px; width: 100%; align-items: center;">
+                        <button type="button" @onclick="LaunchConvoCall"
+                                disabled="@(_isCalling || _isIvrCalling || _isUpdatingVoice || _isConvoCalling)"
+                                id="btn-ai-convo"
+                                style="flex: 1; height: 50px; border-radius: 14px; border: none; background: @(_isConvoCalling ? "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)" : "linear-gradient(135deg, #10b981 0%, #059669 100%)"); color: white; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 0.88rem; cursor: pointer; box-shadow: @(_isConvoCalling ? "0 4px 16px rgba(245,158,11,0.45)" : "0 4px 16px rgba(16,185,129,0.35)"); transition: all .25s ease;"
+                                title="AI Conversational Bot: auto-dials lead, speaks naturally in selected language, and classifies Interested or Not Interested">
+                            @if (_isConvoCalling)
+                            {
+                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="color: white;" />
+                                <span>🧠 AI Convo Active — @_convoStatusMessage</span>
+                            }
+                            else
+                            {
+                                <span>🧠 AI Convo Call</span>
+                                <span style="font-size: 0.72rem; font-weight: 600; opacity: 0.92; background: rgba(255,255,255,0.22); padding: 2px 7px; border-radius: 8px;">
+                                    @(_convoLanguage == "english" ? "🇬🇧 English" : _convoLanguage == "arabic" ? "🇸🇦 Arabic" : "🌐 Both")
+                                </span>
+                            }
+                        </button>
+
+                        <!-- Language Selector Dropdown -->
+                        <select @bind="_convoLanguage"
+                                disabled="@_isConvoCalling"
+                                style="height: 50px; border-radius: 14px; border: 1.5px solid rgba(16,185,129,0.4); background: rgba(255,255,255,0.9); color: #065f46; font-size: 0.82rem; font-weight: 700; padding: 0 10px; cursor: pointer; outline: none; transition: border-color .2s; min-width: 125px; box-shadow: 0 2px 6px rgba(0,0,0,0.05);"
+                                title="Select AI Conversation Language (English is Default)">
+                            <option value="english">🇬🇧 English</option>
+                            <option value="arabic">🇸🇦 Arabic</option>
+                            <option value="both">🌐 Bilingual</option>
+                        </select>
+                    </div>
+
+
+                    @if (!_showIvrSettings)
+                    {
+                        <!-- Collapsed Quick Status & Toggle Trigger -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 2px 6px; font-size: 0.70rem; color: var(--text-3);">
+                            <span style="display: flex; align-items: center; gap: 4px;">
+                                <span>Voice:</span>
+                                <strong style="color: #4f46e5;">@GetVoiceShortName(_selectedVoiceId)</strong>
+                            </span>
+                            <button type="button" @onclick="ToggleIvrSettings"
+                                    style="border: none; background: none; color: #4f46e5; font-weight: 700; font-size: 0.70rem; cursor: pointer; display: flex; align-items: center; gap: 3px; padding: 0;">
+                                <span>Configure Script &amp; Voice</span>
+                                <span>▾</span>
+                            </button>
+                        </div>
+                    }
+
+                    <!-- ── Collapsible Second Box: IVR Voice, Script & Customer Keypad Studio ── -->
+                    @if (_showIvrSettings)
+                    {
+                        <div class="animate-fade-in" style="width: 100%; border-radius: 14px; background: rgba(99,102,241,0.06); border: 1px solid rgba(99,102,241,0.22); padding: 14px 14px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; margin-top: 4px;">
+                            <!-- Header with Collapse Button -->
+                            <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                                <span style="font-size: 0.75rem; font-weight: 800; color: #4f46e5; text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; gap: 6px;">
+                                    <span>⚙️</span> IVR Script &amp; Keypad Settings
+                                </span>
+                                <button type="button" @onclick="ToggleIvrSettings"
+                                        style="border: 1px solid rgba(99,102,241,0.25); background: rgba(99,102,241,0.10); color: #4f46e5; font-size: 0.68rem; font-weight: 800; border-radius: 8px; padding: 3px 8px; cursor: pointer; display: flex; align-items: center; gap: 4px;"
+                                        title="Close settings">
+                                    <span>Close</span> ✕
+                                </button>
+                            </div>
+
+                            <!-- ── Shifted Selection of IVR Voice Inside This Box ── -->
+                            <div style="width: 100%; display: flex; flex-direction: column; gap: 6px; background: rgba(255,255,255,0.70); padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(99,102,241,0.20); box-sizing: border-box;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                                    <span style="font-size: 0.72rem; font-weight: 800; color: #4f46e5; text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; gap: 4px;">
+                                        <span>🎙️</span> Selected IVR Voice
+                                    </span>
+                                    <a href="/voice-testing" style="font-size: 0.68rem; color: #4f46e5; font-weight: 700; text-decoration: underline;" title="Audition all 43 voices in studio">
+                                        Audition 43 Voices →
+                                    </a>
+                                </div>
+
+                                <div style="display: flex; gap: 8px; align-items: center; width: 100%; box-sizing: border-box;">
+                                    <select @bind="_selectedVoiceId" @bind:after="OnVoiceChangedAsync"
+                                            disabled="@(_isUpdatingVoice || _isGeneratingCustomAudio)"
+                                            style="flex: 1 1 auto; min-width: 0; width: 0; height: 36px; border-radius: 8px; border: 1px solid rgba(99,102,241,0.35); background: rgba(255,255,255,0.95); color: var(--text-1); font-size: 0.80rem; font-weight: 700; padding: 0 8px; outline: none; cursor: pointer; text-overflow: ellipsis; overflow: hidden; box-sizing: border-box;">
+                                        <optgroup label="🇸🇦 Saudi Arabia (Primary / Recommended)">
+                                            <option value="ar-SA-ZariyahNeural">🇸🇦 Zariyah (Saudi) ⭐</option>
+                                            <option value="ar-SA-HamedNeural">🇸🇦 Hamed (Saudi)</option>
+                                        </optgroup>
+                                        <optgroup label="🌴 Gulf & GCC Dialects">
+                                            <option value="ar-AE-FatimaNeural">🇦🇪 Fatima (UAE) ⭐</option>
+                                            <option value="ar-AE-HamdanNeural">🇦🇪 Hamdan (UAE)</option>
+                                            <option value="ar-KW-NouraNeural">🇰🇼 Noura (Kuwait)</option>
+                                            <option value="ar-KW-FahedNeural">🇰🇼 Fahed (Kuwait)</option>
+                                            <option value="ar-QA-AmalNeural">🇶🇦 Amal (Qatar)</option>
+                                            <option value="ar-QA-MoazNeural">🇶🇦 Moaz (Qatar)</option>
+                                            <option value="ar-BH-LailaNeural">🇧🇭 Laila (Bahrain)</option>
+                                            <option value="ar-BH-AliNeural">🇧🇭 Ali (Bahrain)</option>
+                                            <option value="ar-OM-AyshaNeural">🇴🇲 Aysha (Oman)</option>
+                                            <option value="ar-OM-AbdullahNeural">🇴🇲 Abdullah (Oman)</option>
+                                        </optgroup>
+                                        <optgroup label="🏛️ Egypt & Levant">
+                                            <option value="ar-EG-SalmaNeural">🇪🇬 Salma (Egypt) ⭐</option>
+                                            <option value="ar-EG-ShakirNeural">🇪🇬 Shakir (Egypt)</option>
+                                            <option value="ar-JO-SanaNeural">🇯🇴 Sana (Jordan)</option>
+                                            <option value="ar-JO-TaimNeural">🇯🇴 Taim (Jordan)</option>
+                                            <option value="ar-LB-LaylaNeural">🇱🇧 Layla (Lebanon)</option>
+                                            <option value="ar-LB-RamiNeural">🇱🇧 Rami (Lebanon)</option>
+                                        </optgroup>
+                                        <optgroup label="🌍 North Africa">
+                                            <option value="ar-MA-MounaNeural">🇲🇦 Mouna (Morocco)</option>
+                                            <option value="ar-MA-JamalNeural">🇲🇦 Jamal (Morocco)</option>
+                                            <option value="ar-DZ-AminaNeural">🇩🇿 Amina (Algeria)</option>
+                                            <option value="ar-TN-ReemNeural">🇹🇳 Reem (Tunisia)</option>
+                                        </optgroup>
+                                        <optgroup label="🇺🇸/🇬🇧 English">
+                                            <option value="en-US-JennyNeural">🇺🇸 Jenny (US) ⭐</option>
+                                            <option value="en-US-GuyNeural">🇺🇸 Guy (US)</option>
+                                            <option value="en-US-AriaNeural">🇺🇸 Aria (US)</option>
+                                            <option value="en-GB-SoniaNeural">🇬🇧 Sonia (UK) ⭐</option>
+                                            <option value="en-GB-RyanNeural">🇬🇧 Ryan (UK)</option>
+                                        </optgroup>
+                                    </select>
+
+                                    <!-- Compact Play / Pause Icon Button -->
+                                    <button type="button" @onclick="ToggleIvrAudioPreview"
+                                            style="width: 36px; min-width: 36px; height: 36px; padding: 0; background: @(_isAudioPlaying ? "rgba(239,68,68,0.15)" : "rgba(99,102,241,0.15)"); border: 1px solid @(_isAudioPlaying ? "rgba(239,68,68,0.35)" : "rgba(99,102,241,0.35)"); border-radius: 8px; color: @(_isAudioPlaying ? "#ef4444" : "#4f46e5"); font-weight: 800; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all .15s ease;"
+                                            title="@(_isAudioPlaying ? "Pause voice preview" : "Play voice preview")">
+                                        @if (_isAudioPlaying)
+                                        {
+                                            <span>⏸</span>
+                                        }
+                                        else
+                                        {
+                                            <span>▶</span>
+                                        }
+                                    </button>
+                                </div>
+
+                                @if (_isUpdatingVoice)
+                                {
+                                    <div style="font-size: 0.68rem; color: #6366f1; font-weight: 700; display: flex; align-items: center; gap: 6px;">
+                                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="width: 12px; height: 12px;" />
+                                        <span>Generating audio with @GetVoiceShortName(_selectedVoiceId)...</span>
+                                    </div>
+                                }
+                            </div>
+
+                            <!-- Quick AI Preset Selection Pills -->
+                            <div style="display: flex; gap: 5px; flex-wrap: wrap; align-items: center;">
+                                <span style="font-size: 0.68rem; font-weight: 700; color: var(--text-3); margin-right: 2px;">Presets:</span>
+                                <button type="button" @onclick='() => ApplyPresetPitch("standard")'
+                                        style="font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(99,102,241,0.25); background: rgba(255,255,255,0.7); color: #4f46e5; cursor: pointer;"
+                                        title="Standard ready-mix supply greeting">
+                                    🇸🇦 Standard
+                                </button>
+                                <button type="button" @onclick='() => ApplyPresetPitch("urgent")'
+                                        style="font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(245,158,11,0.3); background: rgba(255,255,255,0.7); color: #d97706; cursor: pointer;"
+                                        title="Urgent site pours and ready pumps">
+                                    ⚡ Urgent Pour
+                                </button>
+                                <button type="button" @onclick='() => ApplyPresetPitch("infra")'
+                                        style="font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(16,185,129,0.3); background: rgba(255,255,255,0.7); color: #059669; cursor: pointer;"
+                                        title="High-spec infrastructure mix designs (C35/C50)">
+                                    🏢 Infrastructure
+                                </button>
+                                <button type="button" @onclick='() => ApplyPresetPitch("english")'
+                                        style="font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(59,130,246,0.3); background: rgba(255,255,255,0.7); color: #2563eb; cursor: pointer;"
+                                        title="English corporate procurement pitch">
+                                    🌐 English
+                                </button>
+                            </div>
+
+                            <!-- AI Custom Prompt Polish Input -->
+                            <div style="display: flex; gap: 6px; align-items: center; width: 100%; box-sizing: border-box;">
+                                <input type="text"
+                                       @bind="_aiPromptInstruction"
+                                       placeholder="Prompt AI: e.g. Mention 10% discount on concrete in Riyadh..."
+                                       style="flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 10px; font-size: 0.74rem; border-radius: 8px; border: 1px solid rgba(99,102,241,0.25); background: rgba(255,255,255,0.85); color: var(--text-1); outline: none; box-sizing: border-box;" />
+                                <button type="button" @onclick="GenerateAiPitchAsync"
+                                        disabled="@_isAiGenerating"
+                                        style="height: 32px; padding: 0 10px; font-size: 0.72rem; font-weight: 700; border-radius: 8px; border: none; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: white; cursor: pointer; display: flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0;"
+                                        title="Let Khadra AI craft the IVR pitch script for you">
+                                    @if (_isAiGenerating)
+                                    {
+                                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="width: 12px; height: 12px; color: white;" />
+                                        <span>Writing...</span>
+                                    }
+                                    else
+                                    {
+                                        <span>✨ AI Craft</span>
+                                    }
+                                </button>
+                            </div>
+
+                            <!-- Editable Speech Textarea -->
+                            <div style="width: 100%; box-sizing: border-box;">
+                                <textarea @bind="_customIvrPrompt"
+                                          @bind:event="oninput"
+                                          dir="@(_selectedVoiceId.StartsWith("ar-") ? "rtl" : "ltr")"
+                                          rows="3"
+                                          placeholder="Type or edit your automated IVR speech greeting here..."
+                                          style="width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(99,102,241,0.30); background: rgba(255,255,255,0.85); color: var(--text-1); font-size: 0.78rem; font-weight: 600; line-height: 1.45; resize: vertical; outline: none; font-family: inherit; transition: border-color .15s ease;"></textarea>
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 3px; font-size: 0.68rem; color: var(--text-3);">
+                                    <span>⏱️ ~@Math.Max(5, _customIvrPrompt.Length / 14)s speech</span>
+                                    <span>@_customIvrPrompt.Length chars</span>
+                                </div>
+                            </div>
+
+                            <!-- Apply & Generate Audio Action Button -->
+                            <div style="display: flex; gap: 8px; width: 100%; box-sizing: border-box;">
+                                <button type="button" @onclick="GenerateVoiceAudioAsync"
+                                        disabled="@(_isGeneratingCustomAudio || _isUpdatingVoice)"
+                                        style="flex: 1; height: 36px; border-radius: 10px; border: none; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; font-size: 0.76rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 8px rgba(16,185,129,0.3);"
+                                        title="Generate speech audio with current voice and text">
+                                    @if (_isGeneratingCustomAudio)
+                                    {
+                                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="width: 14px; height: 14px; color: white;" />
+                                        <span>Generating Speech Audio...</span>
+                                    }
+                                    else
+                                    {
+                                        <span>🔄 Save &amp; Generate Voice Audio</span>
+                                    }
+                                </button>
+                            </div>
+
+                            <!-- Keypad simulation routing triggers -->
+                            <div style="display: flex; gap: 6px; margin-top: 2px;">
+                                <button type="button" @onclick='() => SimulateKeypress("1")'
+                                        style="flex: 1; padding: 6px 3px; border-radius: 8px; border: 1px solid rgba(16,185,129,0.4); background: rgba(16,185,129,0.12); color: #059669; font-size: 0.70rem; font-weight: 800; cursor: pointer; display: flex; flex-direction: column; align-items: center;"
+                                        title="Simulate caller pressing 1 on phone">
+                                    <span>[1] Agent 🎧</span>
+                                    <span style="font-size: 0.58rem; font-weight: 600; opacity: 0.85;">Transfer</span>
+                                </button>
+                                <button type="button" @onclick='() => SimulateKeypress("2")'
+                                        style="flex: 1; padding: 6px 3px; border-radius: 8px; border: 1px solid rgba(37,211,102,0.4); background: rgba(37,211,102,0.12); color: #16a34a; font-size: 0.70rem; font-weight: 800; cursor: pointer; display: flex; flex-direction: column; align-items: center;"
+                                        title="Simulate caller pressing 2 on phone">
+                                    <span>[2] WhatsApp 📲</span>
+                                    <span style="font-size: 0.58rem; font-weight: 600; opacity: 0.85;">Catalog</span>
+                                </button>
+                                <button type="button" @onclick='() => SimulateKeypress("3")'
+                                        style="flex: 1; padding: 6px 3px; border-radius: 8px; border: 1px solid rgba(59,130,246,0.4); background: rgba(59,130,246,0.12); color: #2563eb; font-size: 0.70rem; font-weight: 800; cursor: pointer; display: flex; flex-direction: column; align-items: center;"
+                                        title="Simulate caller pressing 3 on phone">
+                                    <span>[3] Callback 📞</span>
+                                    <span style="font-size: 0.58rem; font-weight: 600; opacity: 0.85;">Request Call</span>
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @if (!string.IsNullOrEmpty(_callStatusMessage))
+                {
+                    <div style="margin-top: 20px; width: 100%; padding: 12px 16px; border-radius: 12px; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.35); font-size: 0.84rem; color: #10b981; font-weight: 700; text-align: center; backdrop-filter: blur(8px);">
+                        @_callStatusMessage
+                    </div>
+                }
+            </div>
+
+            <!-- ── COLUMN 2: Recent Call Activity Stream ── -->
+            <div style="display: flex; flex-direction: column; gap: 14px;">
+
+                <!-- ── AI Convo Live Panel (shown during/after AI conversation) ── -->
+                @if (_isConvoCalling || _convoLog.Count > 0)
+                {
+                    <div class="dash-glass-card animate-fade-in" style="padding: 20px; border: 1px solid rgba(16,185,129,0.35); background: rgba(16,185,129,0.05);" id="convo-live-panel">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                            <h3 style="margin: 0; font-size: 1.0rem; font-weight: 800; color: var(--text-1); display: flex; align-items: center; gap: 8px;">
+                                🧠 AI Conversation Log
+                                @if (_isConvoCalling)
+                                {
+                                    <span style="font-size: 0.70rem; font-weight: 700; color: #f59e0b; background: rgba(245,158,11,0.15); padding: 2px 8px; border-radius: 10px; border: 1px solid rgba(245,158,11,0.3); animation: pulse 1.5s infinite;">● LIVE</span>
+                                }
+                            </h3>
+                            @if (_convoResult != null)
+                            {
+                                <span style="font-size: 0.82rem; font-weight: 800; padding: 4px 14px; border-radius: 20px; border: 1.5px solid; color: @(_convoResult == "Interested" ? "#10b981" : "#ef4444"); background: @(_convoResult == "Interested" ? "rgba(16,185,129,0.15)" : "rgba(239,68,68,0.15)"); border-color: @(_convoResult == "Interested" ? "rgba(16,185,129,0.4)" : "rgba(239,68,68,0.4)");">
+                                    @(_convoResult == "Interested" ? "🟢 Interested" : "🔴 Not Interested")
+                                </span>
+                            }
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto;">
+                            @foreach (var entry in _convoLog)
+                            {
+                                <div style="display: flex; gap: 8px; align-items: flex-start;">
+                                    <span style="min-width: 54px; font-size: 0.68rem; font-weight: 800; color: @(entry.StartsWith("Bot:") ? "#10b981" : "#6366f1"); padding-top: 1px;">
+                                        @(entry.StartsWith("Bot:") ? "🧠 Bot" : "👤 Lead")
+                                    </span>
+                                    <span style="font-size: 0.80rem; color: var(--text-1); line-height: 1.4; background: rgba(255,255,255,0.5); padding: 5px 10px; border-radius: 8px; flex: 1;">
+                                        @entry.Substring(entry.IndexOf(':') + 1).Trim()
+                                    </span>
+                                </div>
+                            }
+                            @if (_isConvoCalling && _convoLog.Count == 0)
+                            {
+                                <div style="font-size: 0.80rem; color: var(--text-3); text-align: center; padding: 20px;">
+                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="color: #10b981;" />
+                                    <div style="margin-top: 8px;">Dialing and waiting for answer...</div>
+                                </div>
+                            }
+                        </div>
+                        @if (!string.IsNullOrEmpty(_convoStatusMessage) && !_isConvoCalling)
+                        {
+                            <div style="margin-top: 10px; font-size: 0.75rem; color: var(--text-3); text-align: center;">@_convoStatusMessage</div>
+                        }
+                        @if (_convoLog.Count > 0 && !_isConvoCalling)
+                        {
+                            <button type="button" @onclick="ClearConvoLog"
+                                    style="margin-top: 10px; border: 1px solid var(--border-1); background: rgba(255,255,255,0.6); border-radius: 8px; padding: 4px 12px; font-size: 0.70rem; font-weight: 700; color: var(--text-3); cursor: pointer;">
+                                Clear Log
+                            </button>
+                        }
+                    </div>
+                }
+
+                <!-- ══════════════════════════════════════════════════════════════
+                     CALL OUTCOMES & DISPOSITION CENTER (Filterable & Actionable)
+                     ══════════════════════════════════════════════════════════════ -->
+                <div class="dash-glass-card animate-fade-up" style="padding: 24px; flex: 1; min-height: 520px; display: flex; flex-direction: column; animation-delay: 0.6s;">
+                    <!-- Top Title & Description -->
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+                        <div>
+                            <h3 style="margin: 0; font-size: 1.18rem; font-weight: 800; color: var(--text-1); display: flex; align-items: center; gap: 8px;">
+                                <span>📋 Call Outcomes &amp; Disposition Center</span>
+                            </h3>
+                            <div style="font-size: 0.78rem; color: var(--text-3); margin-top: 3px;">
+                                Verified outbound outcomes • Filter by Interested, Follow-Up, or Not Interested
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <span style="font-size: 0.70rem; color: #10b981; font-weight: 700; background: rgba(16,185,129,0.15); padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(16,185,129,0.25);">
+                                ● Persistent Storage Active
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Filter Tabs Row -->
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
+                        <button type="button" @onclick='() => SetFilterTab("all")'
+                                style="padding: 7px 14px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; border: 1px solid @(_selectedFilterTab == "all" ? "#3b82f6" : "var(--border-1)"); background: @(_selectedFilterTab == "all" ? "rgba(59,130,246,0.18)" : "rgba(255,255,255,0.6)"); color: @(_selectedFilterTab == "all" ? "#1d4ed8" : "var(--text-2)"); transition: all .15s ease;">
+                            All Calls (@Telephony.GetTotalCallsCount())
+                        </button>
+                        <button type="button" @onclick='() => SetFilterTab("interested")'
+                                style="padding: 7px 14px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; border: 1px solid @(_selectedFilterTab == "interested" ? "#10b981" : "rgba(16,185,129,0.25)"); background: @(_selectedFilterTab == "interested" ? "rgba(16,185,129,0.22)" : "rgba(16,185,129,0.06)"); color: @(_selectedFilterTab == "interested" ? "#065f46" : "#047857"); transition: all .15s ease;">
+                            🟢 Interested (@Telephony.GetInterestedCount())
+                        </button>
+                        <button type="button" @onclick='() => SetFilterTab("followup")'
+                                style="padding: 7px 14px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; border: 1px solid @(_selectedFilterTab == "followup" ? "#f59e0b" : "rgba(245,158,11,0.25)"); background: @(_selectedFilterTab == "followup" ? "rgba(245,158,11,0.22)" : "rgba(245,158,11,0.06)"); color: @(_selectedFilterTab == "followup" ? "#92400e" : "#b45309"); transition: all .15s ease;">
+                            🟡 Follow-Up (@Telephony.GetFollowUpCount())
+                        </button>
+                        <button type="button" @onclick='() => SetFilterTab("notinterested")'
+                                style="padding: 7px 14px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; border: 1px solid @(_selectedFilterTab == "notinterested" ? "#ef4444" : "rgba(239,68,68,0.25)"); background: @(_selectedFilterTab == "notinterested" ? "rgba(239,68,68,0.22)" : "rgba(239,68,68,0.06)"); color: @(_selectedFilterTab == "notinterested" ? "#991b1b" : "#b91c1c"); transition: all .15s ease;">
+                            🔴 Not Interested (@Telephony.GetNotInterestedCount())
+                        </button>
+                    </div>
+
+                    <!-- Search Input Filter -->
+                    <div style="margin-bottom: 14px; position: relative;">
+                        <input type="text" @bind="_searchFilter" @bind:event="oninput"
+                               placeholder="🔍 Search calls by phone, name, company or notes..."
+                               style="width: 100%; height: 38px; border-radius: 10px; border: 1px solid var(--border-1); background: rgba(255,255,255,0.85); padding: 0 12px; font-size: 0.82rem; color: var(--text-1); outline: none; box-sizing: border-box;" />
+                    </div>
+
+                    <!-- List of Filtered Records -->
+                    @{
+                        var filteredList = GetFilteredRecords().ToList();
+                    }
+
+                    @if (filteredList.Count == 0)
+                    {
+                        <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; text-align: center; color: var(--text-3); font-size: 0.90rem; background: rgba(255,255,255,0.25); border-radius: 14px; border: 1px dashed var(--border-1);">
+                            <div style="font-size: 32px; margin-bottom: 8px;">🔍</div>
+                            <div style="font-weight: 700; color: var(--text-1); margin-bottom: 4px;">No calls match this filter</div>
+                            <div style="font-size: 0.80rem; max-width: 320px; margin-bottom: 12px;">There are no call records tagged under <strong>@_selectedFilterTab</strong> right now.</div>
+                            <button type="button" @onclick='() => { _selectedFilterTab = "all"; _searchFilter = ""; }'
+                                    style="padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border-1); background: white; font-size: 0.75rem; font-weight: 700; cursor: pointer; color: var(--text-2);">
+                                Reset Filters
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="display: flex; flex-direction: column; gap: 12px; max-height: 480px; overflow-y: auto; padding-right: 4px;">
+                            @foreach (var rec in filteredList)
+                            {
+                                <div style="background: rgba(255,255,255,0.65); border-radius: 12px; border: 1px solid var(--border-1); padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); transition: transform .15s ease;">
+                                    
+                                    <!-- Lead Row 1: Contact info & Disposition Badge -->
+                                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+                                        <div>
+                                            <div style="display: flex; align-items: center; gap: 8px;">
+                                                <strong style="color: var(--text-1); font-size: 0.96rem;">@rec.PhoneNumber</strong>
+                                                <span style="font-size: 0.82rem; font-weight: 700; color: #4338ca;">@rec.ContactName</span>
+                                            </div>
+                                            @if (!string.IsNullOrEmpty(rec.CompanyName))
+                                            {
+                                                <div style="font-size: 0.74rem; color: var(--text-3); margin-top: 1px;">
+                                                    🏢 @rec.CompanyName
+                                                </div>
+                                            }
+                                        </div>
+
+                                        <!-- Disposition Badge + Quick Changer -->
+                                        <div style="display: flex; align-items: center; gap: 6px;">
+                                            @switch (rec.Disposition)
+                                            {
+                                                case CallDisposition.Interested:
+                                                    <span style="font-size: 0.72rem; font-weight: 800; color: #065f46; background: rgba(16,185,129,0.18); border: 1px solid rgba(16,185,129,0.35); padding: 3px 9px; border-radius: 6px;">
+                                                        🟢 Interested
+                                                    </span>
+                                                    break;
+                                                case CallDisposition.FollowUp:
+                                                    <span style="font-size: 0.72rem; font-weight: 800; color: #92400e; background: rgba(245,158,11,0.18); border: 1px solid rgba(245,158,11,0.35); padding: 3px 9px; border-radius: 6px;">
+                                                        🟡 Follow-Up
+                                                    </span>
+                                                    break;
+                                                case CallDisposition.NotInterested:
+                                                    <span style="font-size: 0.72rem; font-weight: 800; color: #991b1b; background: rgba(239,68,68,0.18); border: 1px solid rgba(239,68,68,0.35); padding: 3px 9px; border-radius: 6px;">
+                                                        🔴 Not Interested
+                                                    </span>
+                                                    break;
+                                                default:
+                                                    <span style="font-size: 0.72rem; font-weight: 700; color: var(--text-3); background: rgba(0,0,0,0.06); padding: 3px 9px; border-radius: 6px;">
+                                                        ⚪ Logged
+                                                    </span>
+                                                    break;
+                                            }
+
+                                            <!-- Micro Tag Switchers -->
+                                            <div style="display: flex; gap: 3px;" title="Quickly re-assign outcome">
+                                                <button type="button" @onclick="() => UpdateRecordDisposition(rec.Id, CallDisposition.Interested)"
+                                                        style="width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(16,185,129,0.3); background: rgba(16,185,129,0.1); cursor: pointer; font-size: 10px; display: flex; align-items: center; justify-content: center;" title="Tag Interested">🟢</button>
+                                                <button type="button" @onclick="() => UpdateRecordDisposition(rec.Id, CallDisposition.FollowUp)"
+                                                        style="width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(245,158,11,0.3); background: rgba(245,158,11,0.1); cursor: pointer; font-size: 10px; display: flex; align-items: center; justify-content: center;" title="Tag Follow-Up">🟡</button>
+                                                <button type="button" @onclick="() => UpdateRecordDisposition(rec.Id, CallDisposition.NotInterested)"
+                                                        style="width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(239,68,68,0.3); background: rgba(239,68,68,0.1); cursor: pointer; font-size: 10px; display: flex; align-items: center; justify-content: center;" title="Tag Not Interested">🔴</button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Notes Box -->
+                                    @if (!string.IsNullOrWhiteSpace(rec.Notes))
+                                    {
+                                        <div style="font-size: 0.76rem; color: var(--text-2); background: rgba(0,0,0,0.03); padding: 8px 10px; border-radius: 8px; border-left: 3px solid #6366f1;">
+                                            @rec.Notes
+                                        </div>
+                                    }
+
+                                    <!-- Expandable AI Transcript / Conversation Details -->
+                                    @if (!string.IsNullOrWhiteSpace(rec.Transcript))
+                                    {
+                                        <div>
+                                            <button type="button" @onclick="() => ToggleTranscript(rec.Id)"
+                                                    style="border: none; background: none; color: #4f46e5; font-size: 0.72rem; font-weight: 700; cursor: pointer; padding: 0; display: flex; align-items: center; gap: 4px;">
+                                                <span>@(_expandedTranscripts.Contains(rec.Id) ? "Hide AI Transcript ▲" : "View AI Conversation Transcript ▼")</span>
+                                            </button>
+
+                                            @if (_expandedTranscripts.Contains(rec.Id))
+                                            {
+                                                <div class="animate-fade-in" style="margin-top: 6px; background: rgba(243,244,246,0.9); border: 1px solid rgba(99,102,241,0.2); border-radius: 8px; padding: 10px; font-size: 0.74rem; font-family: monospace; white-space: pre-wrap; color: #1f2937; max-height: 150px; overflow-y: auto;">
+                                                    @rec.Transcript
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+
+                                    <!-- Bottom Meta & Actions Row -->
+                                    <div style="display: flex; justify-content: space-between; align-items: center; pt: 4px; border-top: 1px solid rgba(0,0,0,0.04); font-size: 0.72rem; color: var(--text-3); flex-wrap: wrap; gap: 8px;">
+                                        <div style="display: flex; align-items: center; gap: 10px;">
+                                            <span>⚡ @rec.CallType</span>
+                                            <span>⏱ @(rec.DurationSeconds > 0 ? $"{rec.DurationSeconds}s" : "< 1m")</span>
+                                            <span>🕒 @rec.Timestamp.ToString("hh:mm tt")</span>
+                                        </div>
+
+                                        <div style="display: flex; gap: 6px;">
+                                            <button type="button" @onclick="() => RedialNumber(rec.PhoneNumber, rec.ContactName)"
+                                                    style="padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(59,130,246,0.3); background: rgba(59,130,246,0.1); color: #1d4ed8; font-size: 0.72rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 4px;"
+                                                    title="Load onto dialer">
+                                                📞 Re-dial
+                                            </button>
+                                            <button type="button" @onclick="() => OpenWhatsApp(rec.PhoneNumber, rec.ContactName)"
+                                                    style="padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(16,185,129,0.3); background: rgba(16,185,129,0.1); color: #047857; font-size: 0.72rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 4px;"
+                                                    title="Send WhatsApp Message">
+                                                💬 WhatsApp
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "number")]
+    public string? QueryNumber { get; set; }
+
+    [SupplyParameterFromQuery(Name = "name")]
+    public string? QueryName { get; set; }
+
+    [SupplyParameterFromQuery(Name = "autocall")]
+    public bool AutoCall { get; set; }
+
+    private string _targetNumber = "0558664650";
+    private bool _isCalling = false;
+    private string _callStatusMessage = string.Empty;
+    private DateTime _callStartTime = DateTime.MinValue;
+
+    // ── Call Outcomes & Disposition State ────────────────────────────────
+    private string _selectedFilterTab = "all"; // "all" | "interested" | "followup" | "notinterested"
+    private string _searchFilter = string.Empty;
+    private string _lastOutcomeLoggedMsg = string.Empty;
+    private HashSet<string> _expandedTranscripts = new();
+    private string? _currentActiveCallId = null;
+
+    private IEnumerable<CallRecord> GetFilteredRecords()
+    {
+        var records = Telephony.CallHistory.AsEnumerable();
+
+        if (_selectedFilterTab == "interested")
+            records = records.Where(r => r.Disposition == CallDisposition.Interested);
+        else if (_selectedFilterTab == "followup")
+            records = records.Where(r => r.Disposition == CallDisposition.FollowUp);
+        else if (_selectedFilterTab == "notinterested")
+            records = records.Where(r => r.Disposition == CallDisposition.NotInterested);
+
+        if (!string.IsNullOrWhiteSpace(_searchFilter))
+        {
+            var q = _searchFilter.Trim().ToLowerInvariant();
+            records = records.Where(r =>
+                (r.PhoneNumber?.ToLowerInvariant().Contains(q) ?? false) ||
+                (r.ContactName?.ToLowerInvariant().Contains(q) ?? false) ||
+                (r.CompanyName?.ToLowerInvariant().Contains(q) ?? false) ||
+                (r.Notes?.ToLowerInvariant().Contains(q) ?? false) ||
+                (r.Transcript?.ToLowerInvariant().Contains(q) ?? false));
+        }
+
+        return records;
+    }
+
+    private void SetFilterTab(string tab)
+    {
+        _selectedFilterTab = tab;
+        StateHasChanged();
+    }
+
+    private void QuickTagCurrentNumber(CallDisposition disposition)
+    {
+        if (string.IsNullOrWhiteSpace(_targetNumber))
+        {
+            Snackbar.Add("Enter a phone number to log outcome.", Severity.Warning);
+            return;
+        }
+
+        var clean = TelephonyService.SanitizeNumber(_targetNumber);
+        var label = disposition switch
+        {
+            CallDisposition.Interested => "🟢 Interested",
+            CallDisposition.FollowUp => "🟡 Follow-Up",
+            CallDisposition.NotInterested => "🔴 Not Interested",
+            _ => "Logged"
+        };
+
+        if (!string.IsNullOrEmpty(_currentActiveCallId))
+        {
+            Telephony.UpdateDisposition(_currentActiveCallId, disposition, $"Manual tag: {label}");
+        }
+        else
+        {
+            var rec = Telephony.RecordCall(clean, QueryName ?? "Lead", "Direct Tag", disposition, $"Tagged manually as {label}");
+            _currentActiveCallId = rec.Id;
+        }
+
+        _lastOutcomeLoggedMsg = $"Tagged as {label}!";
+        Snackbar.Add($"Logged {clean} as {label}", Severity.Success);
+        StateHasChanged();
+    }
+
+    private void UpdateRecordDisposition(string recordId, CallDisposition disposition)
+    {
+        Telephony.UpdateDisposition(recordId, disposition);
+        var label = disposition switch
+        {
+            CallDisposition.Interested => "🟢 Interested",
+            CallDisposition.FollowUp => "🟡 Follow-Up",
+            CallDisposition.NotInterested => "🔴 Not Interested",
+            _ => "Updated"
+        };
+        Snackbar.Add($"Updated disposition to {label}", Severity.Success);
+        StateHasChanged();
+    }
+
+    private void ToggleTranscript(string id)
+    {
+        if (_expandedTranscripts.Contains(id))
+            _expandedTranscripts.Remove(id);
+        else
+            _expandedTranscripts.Add(id);
+        StateHasChanged();
+    }
+
+    private void RedialNumber(string number, string name)
+    {
+        _targetNumber = number;
+        _callStatusMessage = $"Ready to call: {name} ({number})";
+        Snackbar.Add($"Selected {number} ({name}) on keypad. Click Instant Call or AI Convo to dial.", Severity.Info);
+        StateHasChanged();
+    }
+
+    private async Task OpenWhatsApp(string number, string name)
+    {
+        var clean = TelephonyService.SanitizeNumber(number);
+        if (clean.StartsWith("05")) clean = "966" + clean.Substring(1);
+        else if (clean.StartsWith("5")) clean = "966" + clean;
+
+        var msg = Uri.EscapeDataString($"مرحباً {name}، معكم شركة جرين كونكريت للخرسانة الجاهزة. نسعد بخدمتكم.");
+        var url = $"https://wa.me/{clean}?text={msg}";
+        await JS.InvokeVoidAsync("open", url, "_blank");
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(QueryNumber))
+        {
+            var clean = TelephonyService.SanitizeNumber(QueryNumber);
+            _targetNumber = clean;
+            if (!string.IsNullOrEmpty(QueryName))
+            {
+                _callStatusMessage = $"Ready to call: {QueryName} ({clean})";
+            }
+            if (AutoCall)
+            {
+                await LaunchCall();
+            }
+        }
+    }
+
+    private record KeypadDigit(string Digit, string Letters);
+
+    private readonly KeypadDigit[] _keypadKeys =
+    [
+        new("1", ""),
+        new("2", "ABC"),
+        new("3", "DEF"),
+        new("4", "GHI"),
+        new("5", "JKL"),
+        new("6", "MNO"),
+        new("7", "PQRS"),
+        new("8", "TUV"),
+        new("9", "WXYZ"),
+        new("*", ""),
+        new("0", "+"),
+        new("#", "")
+    ];
+
+    private void AppendDigit(string digit)
+    {
+        _targetNumber += digit;
+    }
+
+    private void ClearNumber()
+    {
+        _targetNumber = string.Empty;
+    }
+
+    private void Backspace()
+    {
+        if (!string.IsNullOrEmpty(_targetNumber))
+        {
+            _targetNumber = _targetNumber.Substring(0, _targetNumber.Length - 1);
+        }
+    }
+
+    private void OnToggleModule(bool val)
+    {
+        Telephony.ToggleEnabled(val);
+        Snackbar.Add(val ? "Telephony Calling Module Enabled" : "Telephony Calling Module Disabled", val ? Severity.Success : Severity.Warning);
+    }
+
+    private async Task LaunchCall()
+    {
+        if (string.IsNullOrWhiteSpace(_targetNumber))
+        {
+            Snackbar.Add("Please enter a phone number to dial.", Severity.Warning);
+            return;
+        }
+
+        var clean = TelephonyService.SanitizeNumber(_targetNumber);
+        _targetNumber = clean;
+        _isCalling = true;
+        _isIvrCalling = false;
+        _callStartTime = DateTime.Now;
+        _callStatusMessage = $"⚡ Dialing {clean} via ExaCall PBX...";
+
+        var rec = Telephony.RecordCall(clean, QueryName ?? "Lead", "⚡ Direct PBX", CallDisposition.FollowUp, "Dialed via WebRTC Softphone");
+        _currentActiveCallId = rec.Id;
+
+        StateHasChanged();
+
+        // Sub-second instant dispatch via always-on persistent daemon
+        var result = await Telephony.TriggerDirectPbxCallAsync(clean, "Instant PBX Call", durationSeconds: 60);
+
+        if (result.Success)
+        {
+            _isCalling = true;
+            _callStatusMessage = "📞 Ringing — waiting for answer...";
+            Snackbar.Add(result.Message, Severity.Success);
+        }
+        else
+        {
+            _isCalling = false;
+            _callStatusMessage = result.Message;
+            Snackbar.Add(result.Message, Severity.Error);
+        }
+        StateHasChanged();
+    }
+
+    private async Task HangupCall()
+    {
+        _isCalling = false;
+        _isIvrCalling = false;
+        _callStatusMessage = "Call disconnected.";
+        StateHasChanged();
+        var result = await Telephony.HangupCallAsync();
+        _callStatusMessage = result.Message;
+        Snackbar.Add(result.Message, Severity.Info);
+        StateHasChanged();
+    }
+
+    private async Task TestDirectCall()
+    {
+        _targetNumber = "0558664650";
+        await LaunchCall();
+    }
+
+    private async Task OpenExacallPortal()
+    {
+        var clean = TelephonyService.SanitizeNumber(_targetNumber);
+        var url = string.IsNullOrWhiteSpace(clean) 
+            ? "https://phonex5.exacall.com/webrtc/calls"
+            : $"https://phonex5.exacall.com/webrtc/calls?number={clean}";
+        await JS.InvokeVoidAsync("open", url, "ExacallPortal", "width=450,height=720,menubar=no,toolbar=no,location=no");
+    }
+
+    private bool _isIvrCalling = false;
+
+    // ── AI Convo Bot State ──────────────────────────────────────────────
+    private bool _isConvoCalling = false;
+    private string _convoStatusMessage = "";
+    private string? _convoResult = null;        // "Interested" | "Not Interested"
+    private List<string> _convoLog = new();     // "Bot: ..." | "Lead: ..."
+    private string _convoLanguage = "english";   // "english" (default) | "arabic" | "both"
+    private bool _isAudioPlaying = false;
+    private DotNetObjectReference<TelephonyTest>? _dotNetRef;
+    private bool _isDisposed = false;
+    private string _selectedVoiceId = "en-US-GuyNeural";
+    private bool _isUpdatingVoice = false;
+    private bool _showIvrSettings = false;
+
+    private void ToggleIvrSettings()
+    {
+        _showIvrSettings = !_showIvrSettings;
+        StateHasChanged();
+    }
+
+    private string _customIvrPrompt = "Hello, this is Green Concrete Saudi Arabia. We provide ready-mix concrete for construction projects across the Kingdom. Press 1 to speak with our sales engineer. Press 2 to receive our company profile and product catalogue on WhatsApp. Press 3 to request a callback.";
+    private string _aiPromptInstruction = "";
+    private bool _isAiGenerating = false;
+    private bool _isGeneratingCustomAudio = false;
+
+    private void ApplyPresetPitch(string presetKey)
+    {
+        switch (presetKey.ToLowerInvariant())
+        {
+            case "standard":
+                _customIvrPrompt = "Hello, this is Green Concrete Saudi Arabia. We provide ready-mix concrete for construction projects across the Kingdom. Press 1 to speak with our sales engineer. Press 2 to receive our company profile and product catalogue on WhatsApp. Press 3 to request a callback.";
+                break;
+            case "urgent":
+                _customIvrPrompt = "مرحباً بكم من جرين كونكريت. هل لديكم صبة خرسانية طارئة اليوم؟ محطاتنا ومضخاتنا جاهزة فوراً. اضغط 1 للتنسيق المباشر مع مسؤول التوريد، أو اضغط 2 لإرسال موقع الصب عبر واتساب، أو اضغط 3 لطلب إعادة الاتصال.";
+                break;
+            case "infra":
+                _customIvrPrompt = "تحياتنا من جرين كونكريت لحلول البنية التحتية والمشاريع الكبرى. خلطات معتمدة ومطابقة للمواصفات السعودية. اضغط 1 للتحدث مع الإدارة الفنية، أو اضغط 2 للحصول على شهادات الاعتماد والأسعار على واتساب، أو اضغط 3 لمعاودة الاتصال بك.";
+                break;
+            case "english":
+                _customIvrPrompt = "Hello, this is Green Concrete Saudi Arabia. We provide ready-mix concrete for construction projects across the Kingdom. Press 1 to speak with our sales engineer. Press 2 to receive our company profile and product catalogue on WhatsApp. Press 3 to request a callback.";
+                break;
+        }
+        StateHasChanged();
+    }
+
+    private async Task GenerateAiPitchAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_aiPromptInstruction))
+        {
+            Snackbar.Add("Please enter an instruction or focus topic for AI.", Severity.Warning);
+            return;
+        }
+
+        _isAiGenerating = true;
+        StateHasChanged();
+
+        try
+        {
+            var isEnglish = _selectedVoiceId.StartsWith("en-");
+            var prompt = isEnglish
+                ? $"Write a punchy, ultra-professional, 2-to-3-sentence outbound IVR sales call pitch for Green Concrete Saudi Arabia (ready-mix concrete supplier) based on this request: '{_aiPromptInstruction}'. MUST end by telling the customer: 'Press 1 to speak with our sales engineer. Press 2 to receive our company profile and product catalogue on WhatsApp. Press 3 to request a callback.' Keep it concise (under 45 words), spoken tone. Output ONLY the speech script text."
+                : $"اكتب نص اتصال تسويقي آلي قصير واحترافي جداً لشركة جرين كونكريت للخرسانة الجاهزة في السعودية بناءً على هذا الطلب: '{_aiPromptInstruction}'. يجب أن ينتهي النص بعبارة واضحة: 'اضغط 1 للتحدث مع مهندس المبيعات، اضغط 2 لاستلام الكتالوج عبر واتساب، أو اضغط 3 لطلب إعادة الاتصال'. اجعل النص بلهجة راقية ومباشرة تحت 45 كلمة تناسب التحدث الصوتي. اكتب فقط نص الرسالة الصوتية بدون أي مقدمات.";
+
+            var response = await KhadraAi.AskAsync(new[] { new ChatMessage("user", prompt, true) });
+            if (!string.IsNullOrWhiteSpace(response))
+            {
+                _customIvrPrompt = response.Trim().Trim('"').Trim('\'');
+                Snackbar.Add("AI Pitch script crafted successfully!", Severity.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"AI Generation failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isAiGenerating = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task GenerateVoiceAudioAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_customIvrPrompt))
+        {
+            Snackbar.Add("Speech script cannot be empty.", Severity.Warning);
+            return;
+        }
+
+        _isGeneratingCustomAudio = true;
+        _callStatusMessage = $"Generating speech audio for {GetVoiceShortName(_selectedVoiceId)}...";
+        StateHasChanged();
+
+        try
+        {
+            var (success, msg) = await Telephony.ApplyIvrVoiceAsync(_selectedVoiceId, _customIvrPrompt);
+            if (success)
+            {
+                Snackbar.Add($"Voice audio generated successfully with {GetVoiceShortName(_selectedVoiceId)}!", Severity.Success);
+                _callStatusMessage = "Speech audio ready for IVR auto-pitch!";
+            }
+            else
+            {
+                Snackbar.Add($"Failed to generate audio: {msg}", Severity.Error);
+                _callStatusMessage = $"Audio generation error: {msg}";
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isGeneratingCustomAudio = false;
+            StateHasChanged();
+        }
+    }
+
+    private string GetVoiceShortName(string voiceId)
+    {
+        return voiceId switch
+        {
+            "ar-SA-ZariyahNeural" => "🇸🇦 Zariyah (Saudi)",
+            "ar-SA-HamedNeural" => "🇸🇦 Hamed (Saudi)",
+            "ar-AE-FatimaNeural" => "🇦🇪 Fatima (UAE)",
+            "ar-AE-HamdanNeural" => "🇦🇪 Hamdan (UAE)",
+            "ar-EG-SalmaNeural" => "🇪🇬 Salma (Egypt)",
+            "ar-EG-ShakirNeural" => "🇪🇬 Shakir (Egypt)",
+            "ar-KW-NouraNeural" => "🇰🇼 Noura (Kuwait)",
+            "ar-KW-FahedNeural" => "🇰🇼 Fahed (Kuwait)",
+            "ar-QA-AmalNeural" => "🇶🇦 Amal (Qatar)",
+            "ar-QA-MoazNeural" => "🇶🇦 Moaz (Qatar)",
+            "ar-BH-LailaNeural" => "🇧🇭 Laila (Bahrain)",
+            "ar-BH-AliNeural" => "🇧🇭 Ali (Bahrain)",
+            "ar-OM-AyshaNeural" => "🇴🇲 Aysha (Oman)",
+            "ar-OM-AbdullahNeural" => "🇴🇲 Abdullah (Oman)",
+            "ar-JO-SanaNeural" => "🇯🇴 Sana (Jordan)",
+            "ar-JO-TaimNeural" => "🇯🇴 Taim (Jordan)",
+            "ar-LB-LaylaNeural" => "🇱🇧 Layla (Lebanon)",
+            "ar-LB-RamiNeural" => "🇱🇧 Rami (Lebanon)",
+            "en-US-JennyNeural" => "🇺🇸 Jenny (US)",
+            "en-US-GuyNeural" => "🇺🇸 Guy (US)",
+            "en-US-AriaNeural" => "🇺🇸 Aria (US)",
+            "en-GB-SoniaNeural" => "🇬🇧 Sonia (UK)",
+            "en-GB-RyanNeural" => "🇬🇧 Ryan (UK)",
+            _ => voiceId
+        };
+    }
+
+    private async Task OnVoiceChangedAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_selectedVoiceId)) return;
+        _isUpdatingVoice = true;
+        _callStatusMessage = $"Updating IVR voice to {GetVoiceShortName(_selectedVoiceId)}...";
+        StateHasChanged();
+
+        var (success, msg) = await Telephony.ApplyIvrVoiceAsync(_selectedVoiceId, _customIvrPrompt);
+        _isUpdatingVoice = false;
+
+        if (success)
+        {
+            _callStatusMessage = $"Active IVR Voice set to {GetVoiceShortName(_selectedVoiceId)}!";
+            Snackbar.Add($"Voice updated! The automated pitch will speak with {GetVoiceShortName(_selectedVoiceId)}.", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add($"Error updating voice: {msg}", Severity.Error);
+        }
+        StateHasChanged();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.HasPageAccess("calling-module"))
+        {
+            Nav.NavigateTo("dashboard");
+            return;
+        }
+
+        Telephony.OnStateChanged += () => InvokeAsync(StateHasChanged);
+        try
+        {
+            _selectedVoiceId = await Telephony.GetActiveVoiceIdAsync();
+            var activeText = await Telephony.GetActiveWelcomeTextAsync();
+            if (!string.IsNullOrWhiteSpace(activeText))
+            {
+                _customIvrPrompt = activeText;
+            }
+        }
+        catch { }
+        _ = WatchCallStatusLoop();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("eval", @"
+                window.__toggleIvrAudio = function(dotNetRef) {
+                    var audio = document.getElementById('global-ivr-preview-audio');
+                    if (!audio) {
+                        audio = new Audio('/audio/ivr_welcome.mp3');
+                        audio.id = 'global-ivr-preview-audio';
+                        document.body.appendChild(audio);
+                    }
+                    if (audio.paused) {
+                        audio.src = '/audio/ivr_welcome.mp3?t=' + Date.now();
+                        audio.play().catch(function(e) { console.log(e); });
+                        audio.onended = function() {
+                            if (dotNetRef) dotNetRef.invokeMethodAsync('OnAudioFinished');
+                        };
+                        return true;
+                    } else {
+                        audio.pause();
+                        audio.currentTime = 0;
+                        return false;
+                    }
+                };
+            ");
+        }
+    }
+
+    private async Task WatchCallStatusLoop()
+    {
+        while (!_isDisposed)
+        {
+            await Task.Delay(2500);
+            if (_isIvrCalling || _isCalling)
+            {
+                try
+                {
+                    // Grace period: don't declare call ended within first 12 seconds
+                    // (daemon takes up to 10s to confirm call is live on ExaCall)
+                    var elapsed = (DateTime.Now - _callStartTime).TotalSeconds;
+                    if (elapsed < 12.0) continue;
+
+                    var status = await Telephony.GetStatusAsync();
+                    if (status != null)
+                    {
+                        if (_isIvrCalling)
+                        {
+                            if (!status.IvrActive && status.IvrState != "DIALING" && status.IvrState != "PLAYING_PROMPT" && status.IvrState != "AWAITING_KEY")
+                            {
+                                _isIvrCalling = false;
+                                _callStatusMessage = !string.IsNullOrEmpty(status.IvrMessage) 
+                                    ? status.IvrMessage 
+                                    : "IVR call ended.";
+                                await InvokeAsync(StateHasChanged);
+                            }
+                        }
+                        else if (_isCalling)
+                        {
+                            if (string.IsNullOrEmpty(status.ActiveCall))
+                            {
+                                _isCalling = false;
+                                _callStatusMessage = "Call ended.";
+                                await InvokeAsync(StateHasChanged);
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+        }
+    }
+
+    private async Task LaunchIvrCall()
+    {
+        if (string.IsNullOrWhiteSpace(_targetNumber))
+        {
+            Snackbar.Add("Please enter a phone number to dial.", Severity.Warning);
+            return;
+        }
+
+        var clean = TelephonyService.SanitizeNumber(_targetNumber);
+        _targetNumber = clean;
+        _isIvrCalling = true;
+        _isCalling = false;
+        _callStartTime = DateTime.Now;
+        _callStatusMessage = $"🤖 Dialing {clean} with {GetVoiceShortName(_selectedVoiceId)} IVR Auto-Pitch...";
+
+        var rec = Telephony.RecordCall(clean, QueryName ?? "Lead", "🤖 Interactive IVR", CallDisposition.FollowUp, $"IVR Voice: {GetVoiceShortName(_selectedVoiceId)}");
+        _currentActiveCallId = rec.Id;
+
+        StateHasChanged();
+
+        try
+        {
+            var result = await Telephony.TriggerIvrCallAsync(clean, QueryName ?? "Lead");
+            if (result.Success)
+            {
+                _isIvrCalling = true;
+                _callStatusMessage = result.Message;
+                Snackbar.Add(result.Message, Severity.Success);
+            }
+            else
+            {
+                _isIvrCalling = false;
+                _callStatusMessage = result.Message;
+                Snackbar.Add(result.Message, Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            _isIvrCalling = false;
+            _callStatusMessage = $"Dial error: {ex.Message}";
+            Snackbar.Add(_callStatusMessage, Severity.Error);
+        }
+        finally
+        {
+            StateHasChanged();
+        }
+    }
+
+    // ── AI Conversational Bot ─────────────────────────────────────────
+    private async Task LaunchConvoCall()
+    {
+        if (string.IsNullOrWhiteSpace(_targetNumber))
+        {
+            Snackbar.Add("Please enter a phone number.", Severity.Warning);
+            return;
+        }
+
+        var clean = TelephonyService.SanitizeNumber(_targetNumber);
+        _targetNumber = clean;
+        _isConvoCalling = true;
+        _isCalling = false;
+        _isIvrCalling = false;
+        _convoResult = null;
+        _convoLog = new List<string>();
+        _convoStatusMessage = "Dialing...";
+        _callStartTime = DateTime.Now;
+        _callStatusMessage = $"🧠 AI Convo Bot dialing {clean}...";
+        StateHasChanged();
+
+        try
+        {
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+            var payload = new { number = clean, lead_name = QueryName ?? "Lead", language = _convoLanguage };
+            var json = System.Text.Json.JsonSerializer.Serialize(payload);
+            var content = new System.Net.Http.StringContent(json, System.Text.Encoding.UTF8, "application/json");
+
+            // Stream status updates via polling while the convo runs
+            var callTask = http.PostAsync("http://127.0.0.1:5300/convo-call", content);
+
+            // Poll for live convo updates every 2s while call is in progress
+            while (!callTask.IsCompleted)
+            {
+                await Task.Delay(2000);
+                try
+                {
+                    var statusResp = await http.GetAsync("http://127.0.0.1:5300/convo-status");
+                    if (statusResp.IsSuccessStatusCode)
+                    {
+                        var statusJson = await statusResp.Content.ReadAsStringAsync();
+                        var status = System.Text.Json.JsonSerializer.Deserialize<ConvoStatusDto>(statusJson,
+                            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        if (status != null)
+                        {
+                            _convoStatusMessage = status.State ?? "";
+                            _convoLog = status.Log ?? new List<string>();
+                            await InvokeAsync(StateHasChanged);
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            var response = await callTask;
+            var resultJson = await response.Content.ReadAsStringAsync();
+            var result = System.Text.Json.JsonSerializer.Deserialize<ConvoResultDto>(resultJson,
+                new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+            if (result != null)
+            {
+                _convoResult = result.Interested ? "Interested" : "Not Interested";
+                _convoLog = result.Log ?? _convoLog;
+                _convoStatusMessage = $"Call complete — classified as {_convoResult}";
+                _callStatusMessage = _convoResult == "Interested"
+                    ? $"🟢 {clean} is INTERESTED — follow up recommended!"
+                    : $"🔴 {clean} is NOT interested.";
+                Snackbar.Add(_callStatusMessage,
+                    _convoResult == "Interested" ? Severity.Success : Severity.Info);
+
+                var disp = result.Interested ? CallDisposition.Interested : CallDisposition.NotInterested;
+                var transcript = !string.IsNullOrEmpty(result.Transcript) 
+                    ? result.Transcript 
+                    : (_convoLog.Count > 0 ? string.Join("\n", _convoLog) : null);
+                var convoRec = Telephony.RecordCall(clean, QueryName ?? "Lead", $"🧠 AI Convo ({_convoLanguage})", disp, $"Auto-classified by AI as {disp}", transcript);
+                _currentActiveCallId = convoRec.Id;
+            }
+        }
+        catch (Exception ex)
+        {
+            _convoStatusMessage = $"Error: {ex.Message}";
+            _callStatusMessage = $"AI Convo error: {ex.Message}";
+            Snackbar.Add(_callStatusMessage, Severity.Error);
+        }
+        finally
+        {
+            _isConvoCalling = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void ClearConvoLog()
+    {
+        _convoLog = new List<string>();
+        _convoResult = null;
+        _convoStatusMessage = "";
+        StateHasChanged();
+    }
+
+    // DTOs for convo status / result
+    private class ConvoStatusDto
+    {
+        public string? State { get; set; }
+        public List<string>? Log { get; set; }
+    }
+    private class ConvoResultDto
+    {
+        public bool Interested { get; set; }
+        public List<string>? Log { get; set; }
+        public string? Transcript { get; set; }
+    }
+
+    private async Task SimulateKeypress(string digit)
+    {
+        var res = await Telephony.SendDtmfAsync(digit);
+        if (res.Success)
+        {
+            _callStatusMessage = res.Message;
+            Snackbar.Add(res.Message, Severity.Success);
+            if (res.Action == "WHATSAPP_DISPATCHED" || res.Action == "CALLBACK_LOGGED")
+            {
+                _isIvrCalling = false;
+            }
+
+            if (!string.IsNullOrEmpty(_currentActiveCallId))
+            {
+                if (digit == "1" || digit == "2")
+                {
+                    Telephony.UpdateDisposition(_currentActiveCallId, CallDisposition.Interested, $"IVR Key {digit} pressed - customer requested sales or catalogue");
+                }
+                else if (digit == "3")
+                {
+                    Telephony.UpdateDisposition(_currentActiveCallId, CallDisposition.FollowUp, "IVR Key 3 pressed - customer requested callback");
+                }
+            }
+        }
+        else
+        {
+            Snackbar.Add(res.Message, Severity.Warning);
+        }
+        StateHasChanged();
+    }
+
+    private async Task ToggleIvrAudioPreview()
+    {
+        _dotNetRef ??= DotNetObjectReference.Create(this);
+        _isAudioPlaying = await JS.InvokeAsync<bool>("window.__toggleIvrAudio", _dotNetRef);
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnAudioFinished()
+    {
+        _isAudioPlaying = false;
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        _isDisposed = true;
+        _dotNetRef?.Dispose();
+    }
+}

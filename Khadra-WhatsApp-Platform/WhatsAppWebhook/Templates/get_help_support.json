@@ -1,0 +1,63 @@
+{
+  "form_id": "get_help_support",
+  "title": "Get help",
+  "steps": [
+    {
+      "step": "name",
+      "type": "text",
+      "prompt": "What's your name?",
+      "field": "name",
+      "required": true
+    },
+    {
+      "step": "order_number",
+      "type": "text",
+      "prompt": "Please share your order number.",
+      "field": "order_number",
+      "required": true
+    },
+    {
+      "step": "topic",
+      "type": "interactive_list",
+      "prompt": "Choose a topic",
+      "field": "topic",
+      "required": true,
+      "whatsapp_payload": {
+        "type": "interactive",
+        "interactive": {
+          "type": "list",
+          "header": { "type": "text", "text": "Get help" },
+          "body": { "text": "Choose a topic" },
+          "footer": { "text": "Managed by the business" },
+          "action": {
+            "button": "Select topic",
+            "sections": [
+              {
+                "title": "Topics",
+                "rows": [
+                  { "id": "orders_payments", "title": "Orders and payments" },
+                  { "id": "maintenance", "title": "Maintenance" },
+                  { "id": "delivery", "title": "Delivery" },
+                  { "id": "returns", "title": "Returns" },
+                  { "id": "other", "title": "Other" }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step": "description",
+      "type": "text",
+      "prompt": "Description of issue (optional)",
+      "field": "description",
+      "required": false,
+      "max_length": 600
+    }
+  ],
+  "on_complete": {
+    "action": "submit_ticket",
+    "collected_fields": ["name", "order_number", "topic", "description"]
+  }
+}

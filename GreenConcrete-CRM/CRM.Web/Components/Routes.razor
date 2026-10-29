@@ -1,0 +1,18 @@
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="typeof(Layout.MainLayout)">
+            <div style="padding:60px 20px;text-align:center;">
+                <MudIcon Icon="@Icons.Material.Filled.SearchOff" Style="font-size:72px;color:var(--text-3);opacity:0.6;margin-bottom:16px;" />
+                <MudText Typo="Typo.h5" Style="font-weight:800;color:var(--text-1);">Page Not Found</MudText>
+                <MudText Typo="Typo.body2" Style="color:var(--text-2);margin-top:6px;">The requested URL could not be found.</MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Success" Href="" Style="margin-top:20px;font-weight:700;border-radius:10px;">
+                    Return to Dashboard
+                </MudButton>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

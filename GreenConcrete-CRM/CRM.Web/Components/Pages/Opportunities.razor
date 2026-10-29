@@ -1,0 +1,153 @@
+@page "/opportunities"
+@inject OpportunityApiService OppSvc
+@inject NavigationManager Nav
+@inject AuthStateService Auth
+
+<PageTitle>Opportunities — Green Concrete CRM</PageTitle>
+
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+    <div>
+        <MudText Typo="Typo.h4" Style="font-weight:800;color:var(--text-1)">Opportunities</MudText>
+        <MudText Typo="Typo.body2" Style="color:var(--text-2)">Deal pipeline & potential revenue.</MudText>
+    </div>
+
+</div>
+
+<MudPaper Elevation="1" Style="border-radius:16px;overflow:hidden;background:var(--bg-card);border:1px solid var(--border-1)">
+    <div style="padding:16px 24px;border-bottom:1px solid var(--border-1)">
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="4">
+                <MudTextField @bind-Value="_search" T="string" Label="Search opportunities..."
+                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                              Immediate="true" DebounceInterval="400"
+                              OnDebounceIntervalElapsed="LoadOpps" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" sm="3">
+                <MudSelect T="string" @bind-Value="_stage" Label="Stage" Variant="Variant.Outlined" SelectedValuesChanged="LoadOpps">
+                    <MudSelectItem T="string" Value="@(null)">All Stages</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Open")">Open</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Proposal")">Proposal</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Negotiation")">Negotiation</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Won")">Won</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Lost")">Lost</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    </div>
+
+    @if (_loading)
+    {
+        <div style="padding:40px;text-align:center">
+            <MudProgressCircular Color="Color.Success" Indeterminate="true" />
+        </div>
+    }
+    else if (_opps.Count == 0)
+    {
+        <div style="padding:40px;text-align:center;color:rgba(255,255,255,0.4)">
+            <MudIcon Icon="@Icons.Material.Filled.AttachMoney" Style="font-size:48px;margin-bottom:16px" />
+            <MudText>No opportunities found.</MudText>
+        </div>
+    }
+    else
+    {
+        <MudTable Items="_opps" Dense="true" Hover="true" FixedHeader="true"
+                  Height="calc(100vh - 350px)" Style="background:transparent"
+                  RowClassFunc="@((c, _) => "mud-table-row-hover")"
+                  OnRowClick="@((TableRowClickEventArgs<OpportunityListDto> args) => Nav.NavigateTo($"opportunities/{args.Item.Id}"))">
+            <HeaderContent>
+                <MudTh>Deal Name</MudTh>
+                <MudTh>Lead</MudTh>
+                <MudTh>Stage</MudTh>
+                <MudTh>Value (SAR)</MudTh>
+                <MudTh>Probability</MudTh>
+                <MudTh>Close Date</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Name"><strong>@context.Name</strong></MudTd>
+                <MudTd DataLabel="Lead">@context.LeadName</MudTd>
+                <MudTd DataLabel="Stage">
+                    <MudChip T="string" Size="Size.Small" Color="@(GetStageColor(context.Stage))" Variant="Variant.Text">
+                        @context.Stage
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="Value">@(context.Value?.ToString("N2") ?? "-")</MudTd>
+                <MudTd DataLabel="Probability">@(context.Probability != null ? $"{context.Probability}%" : "-")</MudTd>
+                <MudTd DataLabel="CloseDate">@(context.CloseDate?.ToString("MMM dd, yyyy") ?? "-")</MudTd>
+            </RowTemplate>
+        </MudTable>
+
+        @if (_totalPages > 1)
+        {
+            <div style="display:flex;justify-content:center;padding:16px;">
+                <MudPagination Count="_totalPages" Selected="_page" Color="Color.Success"
+                               BoundaryCount="1" MiddleCount="5"
+                               SelectedChanged="OnPageChanged" />
+            </div>
+        }
+    }
+</MudPaper>
+
+@code {
+    private List<OpportunityListDto> _opps = [];
+    private bool _loading = true;
+    private string _search = "";
+    private string? _stage = null;
+    private int _page = 1;
+    private int _pageSize = 25;
+    private int _totalPages = 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("login"); return; }
+        await LoadOpps();
+    }
+
+    private async Task LoadOpps()
+    {
+        _loading = true;
+        StateHasChanged();
+
+        try
+        {
+            var result = await OppSvc.GetPagedAsync(search: _search, stage: _stage, page: _page, pageSize: _pageSize);
+            if (result != null)
+            {
+                _opps = result.Items;
+                _totalPages = result.TotalPages;
+            }
+            else
+            {
+                _opps = [];
+                _totalPages = 1;
+            }
+        }
+        catch
+        {
+            _opps = [];
+            _totalPages = 1;
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task OnPageChanged(int page)
+    {
+        _page = page;
+        await LoadOpps();
+    }
+
+    private Color GetStageColor(string stage)
+    {
+        return stage switch
+        {
+            "Won" => Color.Success,
+            "Lost" => Color.Error,
+            "Negotiation" => Color.Warning,
+            "Proposal" => Color.Info,
+            _ => Color.Primary
+        };
+    }
+}

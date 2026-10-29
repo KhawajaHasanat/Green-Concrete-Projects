@@ -1,0 +1,516 @@
+@using CRM.Shared.DTOs
+@using CRM.Shared.Utils
+@using MudBlazor
+@using CRM.Web.Services
+@inject EmailApiService EmailSvc
+@inject AuthStateService Auth
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<MudDialog Class="gc-email-dialog" Style="border-radius:18px; overflow:hidden; border:1px solid rgba(59,130,246,0.3); box-shadow:0 25px 50px -12px rgba(0,0,0,0.35); max-width:880px; width:95vw;">
+    <TitleContent>
+        <!-- Top decorative gradient accent bar -->
+        <div style="height:4px; background:linear-gradient(90deg, #10b981 0%, #3b82f6 50%, #6366f1 100%); width:100%; position:absolute; top:0; left:0;"></div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; width:100%; padding-top:6px;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <div style="width:42px; height:42px; border-radius:12px; background:rgba(59,130,246,0.12); display:flex; align-items:center; justify-content:center; border:1px solid rgba(59,130,246,0.25);">
+                    <MudIcon Icon="@Icons.Material.Filled.Email" Style="color:#3b82f6; font-size:24px;" />
+                </div>
+                <div>
+                    <div style="font-size:1.15rem; font-weight:800; color:var(--text-1); display:flex; align-items:center; gap:8px;">
+                        <span>Compose & Send Lead Email</span>
+                        <span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:6px; background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.25);">
+                            1-Click Automated
+                        </span>
+                    </div>
+                    <div style="font-size:12px; color:var(--text-2); margin-top:2px;">
+                        @(!string.IsNullOrEmpty(CompanyName) ? $"{CompanyName} • " : "")@(!string.IsNullOrEmpty(ProjectName) ? ProjectName : "Lead Outreach")
+                    </div>
+                </div>
+            </div>
+        </div>
+    </TitleContent>
+
+    <DialogContent>
+        <div style="display:flex; flex-direction:column; gap:14px; margin-top:6px;">
+            
+            <!-- 1. Quick Template Selector (Clean Buttons) -->
+            <div style="background:var(--bg-card); border:1px solid var(--border-1); border-radius:12px; padding:12px 14px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                    <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--text-3); display:flex; align-items:center; gap:5px;">
+                        <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" Style="font-size:15px; color:#f59e0b;" />
+                        <span>Select Lead Outreach Template</span>
+                    </div>
+                    <span style="font-size:11px; color:#10b981; font-weight:700;">
+                        ✓ Clean Text (No HTML Required)
+                    </span>
+                </div>
+
+                <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                    @foreach (var t in _builtinTemplates)
+                    {
+                        var isSel = _selectedTemplate?.Name == t.Name;
+                        <button type="button" @onclick="() => SelectTemplate(t)"
+                                style="@(isSel 
+                                    ? "background:rgba(59,130,246,0.15); color:#2563eb; border:1.5px solid #3b82f6; font-weight:700; padding:6px 12px; border-radius:8px; font-size:12px; cursor:pointer; display:flex; align-items:center; gap:5px;" 
+                                    : "background:var(--bg-input); color:var(--text-2); border:1px solid var(--border-1); font-weight:500; padding:6px 12px; border-radius:8px; font-size:12px; cursor:pointer; display:flex; align-items:center; gap:5px;")">
+                            <span>@t.Icon</span>
+                            <span>@t.Name</span>
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <!-- 2. SENDER IDENTITY (FROM) - With Active Platform Badge -->
+            <div style="background:rgba(59,130,246,0.04); border:1px solid rgba(59,130,246,0.20); border-radius:12px; padding:12px 14px;">
+                <MudGrid Spacing="2" AlignItems="Center">
+                    <MudItem xs="12" sm="3">
+                        <div style="display:flex; flex-direction:column; gap:4px;">
+                            <div style="font-size:11px; font-weight:800; text-transform:uppercase; color:#2563eb; display:flex; align-items:center; gap:4px;">
+                                <MudIcon Icon="@Icons.Material.Filled.SendAndArchive" Style="font-size:15px;" />
+                                <span>From (Sender):</span>
+                            </div>
+                            @if (_msOAuthStatus?.IsConnected == true && _msOAuthStatus.ActiveDispatchMode == "MicrosoftOAuth")
+                            {
+                                <span style="display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:800; padding:2px 7px; border-radius:5px; background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.25); width:fit-content;">
+                                    🟢 Via Microsoft Account (@_msOAuthStatus.AccountEmail)
+                                </span>
+                            }
+                            else if (_smtpSettings != null && !string.IsNullOrWhiteSpace(_smtpSettings.SmtpHost))
+                            {
+                                @if (_smtpSettings.SmtpHost.Contains("gmail", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <span style="display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:800; padding:2px 7px; border-radius:5px; background:rgba(239,68,68,0.12); color:#dc2626; border:1px solid rgba(239,68,68,0.25); width:fit-content;">
+                                        🔴 Via Gmail Gateway
+                                    </span>
+                                }
+                                else if (_smtpSettings.SmtpHost.Contains("office365", StringComparison.OrdinalIgnoreCase) || _smtpSettings.SmtpHost.Contains("outlook", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <span style="display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:800; padding:2px 7px; border-radius:5px; background:rgba(37,99,235,0.12); color:#2563eb; border:1px solid rgba(37,99,235,0.25); width:fit-content;">
+                                        🔵 Via Outlook / 365
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span style="display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:800; padding:2px 7px; border-radius:5px; background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.25); width:fit-content;">
+                                        🏢 Via Corporate SMTP
+                                    </span>
+                                }
+                            }
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="5">
+                        <MudTextField @bind-Value="_fromEmail" Label="Sender Email Address" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      Placeholder="sales@greenconcrete.sa"
+                                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.AlternateEmail" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4">
+                        <MudTextField @bind-Value="_fromName" Label="Sender Display Name" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      Placeholder="Green Concrete Commercial Team"
+                                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Badge" />
+                    </MudItem>
+                </MudGrid>
+            </div>
+
+            <!-- 3. RECIPIENT INFORMATION (TO) -->
+            <div style="background:var(--bg-card); border:1px solid var(--border-1); border-radius:12px; padding:10px 14px;">
+                <MudGrid Spacing="2" AlignItems="Center">
+                    <MudItem xs="12" sm="3">
+                        <div style="font-size:11px; font-weight:800; text-transform:uppercase; color:var(--text-3); display:flex; align-items:center; gap:4px;">
+                            <MudIcon Icon="@Icons.Material.Filled.ContactMail" Style="font-size:15px;" />
+                            <span>To (Recipient):</span>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="5">
+                        <MudTextField @bind-Value="_toEmail" Label="Recipient Email Address" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      Placeholder="client@company.com"
+                                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.AlternateEmail"
+                                      Error="@(string.IsNullOrWhiteSpace(_toEmail))"
+                                      HelperText="@(string.IsNullOrWhiteSpace(_toEmail) ? "Required: Enter contact email" : "")" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4">
+                        <MudTextField @bind-Value="_toName" Label="Contact / Recipient Name" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      Placeholder="Project Manager / Eng. Name"
+                                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Person" />
+                    </MudItem>
+                </MudGrid>
+            </div>
+
+            <!-- 4. SUBJECT LINE -->
+            <MudTextField @bind-Value="_subject" Label="Email Subject Line" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Subject"
+                          FullWidth="true" />
+
+            <!-- 5. EASY MESSAGE COMPOSER (CLEAN TEXT - NO RAW HTML!) -->
+            <div>
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+                    <!-- Mode Tabs -->
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" @onclick="() => _activeTab = 0"
+                                style="@(_activeTab == 0 ? "background:#2563eb; color:#fff; font-weight:700;" : "background:var(--bg-input); color:var(--text-2);") border:none; padding:5px 14px; border-radius:6px; font-size:12px; cursor:pointer; display:flex; align-items:center; gap:5px;">
+                            <MudIcon Icon="@Icons.Material.Filled.EditNote" Style="font-size:14px;" />
+                            <span>Edit Message (Clean Text)</span>
+                        </button>
+                        <button type="button" @onclick="() => _activeTab = 1"
+                                style="@(_activeTab == 1 ? "background:#10b981; color:#fff; font-weight:700;" : "background:var(--bg-input); color:var(--text-2);") border:none; padding:5px 14px; border-radius:6px; font-size:12px; cursor:pointer; display:flex; align-items:center; gap:5px;">
+                            <MudIcon Icon="@Icons.Material.Filled.Visibility" Style="font-size:14px;" />
+                            <span>Branded HTML Preview</span>
+                        </button>
+                    </div>
+
+                    <!-- Variable Tags for 1-Click insertion -->
+                    <div style="font-size:11px; color:var(--text-3); display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+                        <span style="font-weight:700;">Add Tag:</span>
+                        <span class="gc-tag-chip" @onclick='() => InsertTag("{{ContactName}}")'>+ Contact</span>
+                        <span class="gc-tag-chip" @onclick='() => InsertTag("{{ProjectName}}")'>+ Project</span>
+                        <span class="gc-tag-chip" @onclick='() => InsertTag("{{CompanyName}}")'>+ Company</span>
+                        <span class="gc-tag-chip" @onclick='() => InsertTag("{{TenderNumber}}")'>+ Tender Ref</span>
+                        <span class="gc-tag-chip" @onclick='() => InsertTag("{{SenderName}}")'>+ My Name</span>
+                    </div>
+                </div>
+
+                @if (_activeTab == 0)
+                {
+                    <div style="position:relative;">
+                        <MudTextField @bind-Value="_cleanBody" Lines="9" Variant="Variant.Outlined"
+                                      Placeholder="Write your email here in plain text. Use bullet points (•) and normal paragraphs..."
+                                      FullWidth="true"
+                                      Style="font-size:13.5px; line-height:1.6; font-family:'Segoe UI', sans-serif;" />
+                        <div style="font-size:11px; color:var(--text-3); margin-top:4px; display:flex; justify-content:space-between;">
+                            <span>💡 Tip: Write naturally. The system automatically turns this into a professional Green Concrete branded email.</span>
+                            <span>@(_cleanBody?.Length ?? 0) characters</span>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <!-- Live Branded HTML Preview -->
+                    <div style="border:1px solid var(--border-1); border-radius:10px; background:#f8fafc; padding:16px; max-height:280px; overflow-y:auto; box-shadow:inset 0 1px 3px rgba(0,0,0,0.06);">
+                        <div style="font-size:11px; color:#64748b; margin-bottom:12px; padding-bottom:6px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between;">
+                            <span><strong>Previewing Outbound Message</strong></span>
+                            <span>From: @_fromName &lt;@_fromEmail&gt; &bull; To: @_toName &lt;@_toEmail&gt;</span>
+                        </div>
+                        <div>
+                            @((MarkupString)GetRenderedPreview())
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <!-- Error Notice if any -->
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <div style="padding:10px 14px; border-radius:8px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#dc2626; font-size:13px; display:flex; align-items:center; gap:8px;">
+                    <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Style="font-size:18px;" />
+                    <span>@_errorMessage</span>
+                </div>
+            }
+
+        </div>
+    </DialogContent>
+
+    <DialogActions>
+        <div style="display:flex; justify-content:space-between; align-items:center; width:100%; padding:8px 16px;">
+            <div style="font-size:11px; color:var(--text-3);">
+                Automatically recorded to lead timeline upon sending
+            </div>
+            <div style="display:flex; gap:10px;">
+                <MudButton OnClick="Cancel" Variant="Variant.Outlined" Color="Color.Default" Disabled="_isSending"
+                           Style="text-transform:none; border-radius:8px; font-weight:600;">
+                    Cancel
+                </MudButton>
+                <MudButton OnClick="SendEmailAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="_isSending || string.IsNullOrWhiteSpace(_toEmail)"
+                           StartIcon="@(_isSending ? null : Icons.Material.Filled.Send)"
+                           Style="text-transform:none; border-radius:8px; font-weight:700; background:linear-gradient(135deg, #2563eb, #1d4ed8); box-shadow:0 4px 12px rgba(37,99,235,0.3);">
+                    @if (_isSending)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="margin-right:8px; color:white;" />
+                        <span>Sending Email...</span>
+                    }
+                    else
+                    {
+                        <span>Send Email Now</span>
+                    }
+                </MudButton>
+            </div>
+        </div>
+    </DialogActions>
+</MudDialog>
+
+<style>
+    .gc-tag-chip {
+        background: var(--bg-card);
+        border: 1px solid var(--border-1);
+        padding: 2px 7px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: 600;
+        transition: all .2s;
+    }
+    .gc-tag-chip:hover {
+        background: rgba(59,130,246,0.15);
+        color: #2563eb;
+        border-color: #3b82f6;
+    }
+</style>
+
+@code {
+    [CascadingParameter]
+    private MudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public int? LeadId { get; set; }
+    [Parameter] public int? ContactId { get; set; }
+    [Parameter] public string? ContactName { get; set; }
+    [Parameter] public string? ContactEmail { get; set; }
+    [Parameter] public string? CompanyName { get; set; }
+    [Parameter] public string? ProjectName { get; set; }
+    [Parameter] public string? TenderNumber { get; set; }
+
+    private string _fromEmail = "";
+    private string _fromName = "";
+    private string _toEmail = "";
+    private string _toName = "";
+    private string _subject = "";
+    private string _cleanBody = "";
+    private int _activeTab = 0;
+    private bool _isSending = false;
+    private string? _errorMessage;
+    private SmtpSettingsDto? _smtpSettings;
+    private MicrosoftOAuthStatusDto? _msOAuthStatus;
+
+    private class TemplateOption
+    {
+        public string Name { get; set; } = "";
+        public string Icon { get; set; } = "";
+        public string Subject { get; set; } = "";
+        public string PlainText { get; set; } = "";
+    }
+
+    private TemplateOption? _selectedTemplate;
+    private List<TemplateOption> _builtinTemplates = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _toEmail = ContactEmail?.Trim() ?? "";
+        _toName = ContactName?.Trim() ?? CompanyName?.Trim() ?? "";
+
+        // Check if Microsoft Account is active
+        _msOAuthStatus = await EmailSvc.GetMicrosoftOAuthStatusAsync();
+        if (_msOAuthStatus?.IsConnected == true && _msOAuthStatus.ActiveDispatchMode == "MicrosoftOAuth")
+        {
+            _fromEmail = !string.IsNullOrWhiteSpace(_msOAuthStatus.AccountEmail) ? _msOAuthStatus.AccountEmail : "sales@greenconcrete.sa";
+            _fromName = !string.IsNullOrWhiteSpace(_msOAuthStatus.AccountName) ? _msOAuthStatus.AccountName : "Green Concrete Commercial Team";
+        }
+        else
+        {
+            // Default Sender Identity from current user or company default
+            _fromEmail = !string.IsNullOrWhiteSpace(Auth.DisplayEmail) ? Auth.DisplayEmail : "sales@greenconcrete.sa";
+            _fromName = !string.IsNullOrWhiteSpace(Auth.DisplayName) ? Auth.DisplayName : "Green Concrete Commercial Team";
+
+            // Try load default SMTP sender name if available
+            var settings = await EmailSvc.GetSmtpSettingsAsync();
+            _smtpSettings = settings;
+            if (settings != null && !string.IsNullOrWhiteSpace(settings.SenderEmail))
+            {
+                if (string.IsNullOrWhiteSpace(Auth.DisplayEmail))
+                    _fromEmail = settings.SenderEmail;
+                if (string.IsNullOrWhiteSpace(Auth.DisplayName))
+                    _fromName = settings.SenderName;
+            }
+        }
+
+        InitBuiltinTemplates();
+
+        if (_builtinTemplates.Count > 0)
+        {
+            SelectTemplate(_builtinTemplates[0]);
+        }
+    }
+
+    private void InitBuiltinTemplates()
+    {
+        _builtinTemplates = new List<TemplateOption>
+        {
+            new TemplateOption
+            {
+                Name = "Ready-Mix Intro",
+                Icon = "🚀",
+                Subject = "Ready-Mix Concrete Supply Capabilities for {{ProjectName}} — Green Concrete",
+                PlainText = @"Dear {{ContactName}},
+
+We are reaching out from Green Concrete regarding your upcoming project {{ProjectName}}.
+
+Green Concrete is a premier supplier of high-durability ready-mix concrete, specialized high-strength mix designs, and sustainable green formulations across the Kingdom and GCC region.
+
+Our Value Commitment for {{ProjectName}}:
+• High-capacity computerized batching plants located strategically for on-time delivery
+• Full compliance with SASO, ASTM, and Saudi Building Code (SBC) quality standards
+• Dedicated Quality Control & on-site slump testing laboratory
+• Competitive volume-based pricing and flexible credit facilities
+
+We would welcome the opportunity to submit our company pre-qualification and provide a preliminary quotation for your concrete package.
+
+Could we schedule a brief 10-minute introductory call or site meeting this week?
+
+Warm regards,
+{{SenderName}}
+Green Concrete Commercial Team
+Email: {{SenderEmail}}
+Website: https://greenconcrete.sa"
+            },
+            new TemplateOption
+            {
+                Name = "RFQ & Quotation",
+                Icon = "📋",
+                Subject = "Quotation & Concrete Mix Specifications for {{ProjectName}} (Ref: {{TenderNumber}})",
+                PlainText = @"Dear {{ContactName}},
+
+Following up on the tender notice for {{ProjectName}} (MEED Ref: {{TenderNumber}}), Green Concrete is prepared to submit competitive unit rates and technical submittals for your review.
+
+We cater to all project specifications including C20, C30, C40, C50, C60, SRC (Sulphate Resisting Cement), OPC, and customized silica fume/fly ash blends.
+
+Please share your concrete BOQ / volume breakdown so our estimation engineers can issue a formal customized proposal within 24 hours.
+
+Best regards,
+{{SenderName}}
+Commercial Tendering Division — Green Concrete
+Email: {{SenderEmail}}"
+            },
+            new TemplateOption
+            {
+                Name = "Site Meeting",
+                Icon = "📅",
+                Subject = "Meeting Request: Ready-Mix Supply Logistics for {{ProjectName}}",
+                PlainText = @"Dear {{ContactName}},
+
+I hope this message finds you well at {{CompanyName}}.
+
+Our technical sales team would like to request a brief meeting or site visit to discuss the pouring schedule, mixer pump access, and logistics for {{ProjectName}}.
+
+Please let us know which day this week best suits your schedule.
+
+Sincerely,
+{{SenderName}}
+Green Concrete Operations & Sales
+Email: {{SenderEmail}}"
+            },
+            new TemplateOption
+            {
+                Name = "Custom Message",
+                Icon = "✏️",
+                Subject = "Inquiry regarding {{ProjectName}} — Green Concrete",
+                PlainText = @"Dear {{ContactName}},
+
+Thank you for your time. We are following up regarding ready-mix concrete requirements for {{ProjectName}} with {{CompanyName}}.
+
+[Write your custom message here]
+
+Best regards,
+{{SenderName}}
+Green Concrete Commercial Team"
+            }
+        };
+    }
+
+    private void SelectTemplate(TemplateOption t)
+    {
+        _selectedTemplate = t;
+        _subject = MergePlaceholders(t.Subject);
+        _cleanBody = MergePlaceholders(t.PlainText);
+    }
+
+    private string MergePlaceholders(string input)
+    {
+        if (string.IsNullOrEmpty(input)) return "";
+
+        var cName = !string.IsNullOrWhiteSpace(ContactName) ? ContactName : (!string.IsNullOrWhiteSpace(CompanyName) ? CompanyName : "Sir/Madam");
+        var compName = !string.IsNullOrWhiteSpace(CompanyName) ? CompanyName : "your organization";
+        var projName = !string.IsNullOrWhiteSpace(ProjectName) ? ProjectName : "your project";
+        var tender = !string.IsNullOrWhiteSpace(TenderNumber) ? TenderNumber : "N/A";
+
+        return input
+            .Replace("{{ContactName}}", cName)
+            .Replace("{{CompanyName}}", compName)
+            .Replace("{{ProjectName}}", projName)
+            .Replace("{{TenderNumber}}", tender)
+            .Replace("{{SenderName}}", _fromName)
+            .Replace("{{SenderEmail}}", _fromEmail);
+    }
+
+    private void InsertTag(string tag)
+    {
+        _cleanBody = (_cleanBody ?? "") + " " + tag;
+    }
+
+    private string GetRenderedPreview()
+    {
+        return EmailFormatter.ToBrandedHtml(_cleanBody, _subject, _fromName);
+    }
+
+    private async Task SendEmailAsync()
+    {
+        _errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(_toEmail))
+        {
+            _errorMessage = "Please enter a valid recipient email address.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_subject))
+        {
+            _errorMessage = "Subject cannot be empty.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_cleanBody))
+        {
+            _errorMessage = "Email body cannot be empty.";
+            return;
+        }
+
+        _isSending = true;
+        StateHasChanged();
+
+        try
+        {
+            var req = new SendEmailRequest(
+                ToEmail: _toEmail.Trim(),
+                ToName: string.IsNullOrWhiteSpace(_toName) ? null : _toName.Trim(),
+                Subject: _subject.Trim(),
+                HtmlBody: _cleanBody, // Will be formatted into branded HTML by EmailService
+                LeadId: LeadId,
+                ContactId: ContactId,
+                TemplateId: null,
+                FromEmail: string.IsNullOrWhiteSpace(_fromEmail) ? null : _fromEmail.Trim(),
+                FromName: string.IsNullOrWhiteSpace(_fromName) ? null : _fromName.Trim()
+            );
+
+            var (success, log, error) = await EmailSvc.SendEmailAsync(req);
+
+            if (success)
+            {
+                Snackbar.Add($"Email successfully sent to {_toEmail}!", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                _errorMessage = error ?? "Failed to send email. Check SMTP server configuration.";
+                Snackbar.Add($"Failed to send email: {_errorMessage}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSending = false;
+            StateHasChanged();
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

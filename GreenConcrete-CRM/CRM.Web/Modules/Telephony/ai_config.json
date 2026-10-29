@@ -1,0 +1,34 @@
+{
+  "gemini": {
+    "api_key": "AQ.Ab8RN6Lo0zfEL1C7UIptTaSv1tj6i_KV40c8COnR_zpUgqSI3Q",
+    "key_name": "CRM_Con_Ai_Gemini_Api_key",
+    "project_name": "projects/630757023224",
+    "project_number": "630757023224",
+    "model": "models/gemini-flash-lite-latest",
+    "fallback_model": "models/gemini-3.1-flash-lite",
+    "max_tokens": 300,
+    "temperature": 0.7,
+    "response_time_avg_sec": 1.4,
+    "pricing_input_per_1m": 0.075,
+    "pricing_output_per_1m": 0.30,
+    "cost_per_3turn_call_usd": 0.00006,
+    "free_rpm": 30,
+    "notes": "CONFIRMED WORKING via live test 2026-09-29. gemini-flash-lite-latest: 1.4s response, finish_reason=STOP."
+  },
+  "conversation": {
+    "max_turns": 3,
+    "language": "english",
+    "_how_to_shift_language": "Change 'language' to 'english' (default), 'arabic', or 'both' to auto-shift bot language",
+    "save_transcript": true
+  },
+  "tts": {
+    "provider": "edge_tts",
+    "voice_arabic": "ar-SA-ZariyahNeural",
+    "voice_english": "en-US-JennyNeural"
+  },
+  "stt": {
+    "provider": "google_speech_free",
+    "language_primary": "en-US",
+    "language_fallback": "ar-SA"
+  }
+}

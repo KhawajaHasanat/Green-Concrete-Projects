@@ -1,0 +1,728 @@
+@page "/voice-testing"
+@inject CRM.Web.Modules.Telephony.TelephonyService Telephony
+@inject ISnackbar Snackbar
+@inject IJSRuntime JSRuntime
+@rendermode InteractiveServer
+
+<PageTitle>IVR Voice Testing Lab - Green Concrete CRM</PageTitle>
+
+<div class="voice-testing-wrapper">
+    <!-- Header -->
+    <div class="voice-header-card">
+        <div class="header-left">
+            <div class="header-badge">
+                <span class="pulse-dot"></span>
+                <span>NEURAL SPEECH STUDIO • 43 VOICES</span>
+            </div>
+            <h1 class="header-title">🎙️ IVR Voice Testing Lab</h1>
+            <p class="header-subtitle">
+                Audition and compare all <strong>32 Arabic Dialects</strong> (Gulf & GCC, Egypt, Levant, North Africa, Yemen) and <strong>11 English Voices</strong>. Hit Play to audition, and click <strong>"Set as Active IVR Voice"</strong> to update the live outbound calling engine instantly.
+            </p>
+        </div>
+        <div class="header-actions">
+            <a href="/calling-module" class="back-link-btn">
+                <span>📞 Back to Calling Module</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Filter Bar & Search -->
+    <div class="filter-bar">
+        <div class="filter-chips">
+            <button class="filter-chip @(_selectedTab == "all" ? "active" : "")" @onclick='() => SetTab("all")'>
+                🌐 All Voices (@_voices.Count)
+            </button>
+            <button class="filter-chip @(_selectedTab == "female" ? "active" : "")" @onclick='() => SetTab("female")'>
+                👩 Female Only (@_voices.Count(v => v.Gender == "Female"))
+            </button>
+            <button class="filter-chip @(_selectedTab == "male" ? "active" : "")" @onclick='() => SetTab("male")'>
+                👨 Male Only (@_voices.Count(v => v.Gender == "Male"))
+            </button>
+            <button class="filter-chip @(_selectedTab == "all-arabic" ? "active" : "")" @onclick='() => SetTab("all-arabic")'>
+                🇸🇦 All Arabic (@_voices.Count(v => v.Lang == "Arabic"))
+            </button>
+            <button class="filter-chip @(_selectedTab == "gcc" ? "active" : "")" @onclick='() => SetTab("gcc")'>
+                🌴 Gulf & GCC (@_voices.Count(v => v.Region == "Gulf & GCC"))
+            </button>
+            <button class="filter-chip @(_selectedTab == "levant" ? "active" : "")" @onclick='() => SetTab("levant")'>
+                🏛️ Egypt & Levant (@_voices.Count(v => v.Region == "Egypt & Levant"))
+            </button>
+            <button class="filter-chip @(_selectedTab == "maghreb" ? "active" : "")" @onclick='() => SetTab("maghreb")'>
+                🌍 North Africa & Yemen (@_voices.Count(v => v.Region == "North Africa & Yemen"))
+            </button>
+            <button class="filter-chip @(_selectedTab == "english" ? "active" : "")" @onclick='() => SetTab("english")'>
+                🇺🇸/🇬🇧 English (@_voices.Count(v => v.Lang == "English"))
+            </button>
+        </div>
+
+        <div class="filter-right-controls">
+            <div class="search-box">
+                <span class="search-icon">🔍</span>
+                <input type="text" placeholder="Search by name or country (e.g. Kuwait, Egypt, Noura)..." 
+                       @bind="_searchQuery" @bind:event="oninput" class="search-input" />
+                @if (!string.IsNullOrEmpty(_searchQuery))
+                {
+                    <button class="clear-search-btn" @onclick='() => _searchQuery = ""'>✕</button>
+                }
+            </div>
+
+            @if (!string.IsNullOrEmpty(_activeVoiceId))
+            {
+                <div class="active-voice-pill">
+                    <span class="active-dot"></span>
+                    <span>Active IVR: <strong>@GetVoiceName(_activeVoiceId)</strong></span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Voice Grid -->
+    <div class="voice-grid">
+        @foreach (var voice in FilteredVoices)
+        {
+            var isCurrentActive = _activeVoiceId == voice.Id;
+            <div class="voice-card @(isCurrentActive ? "active-card" : "") @(voice.Recommended ? "recommended-card" : "")">
+                <div class="card-top">
+                    <div class="voice-meta">
+                        <div class="voice-name-row">
+                            <span class="voice-name">@voice.Flag @voice.Name</span>
+                            @if (voice.Recommended)
+                            {
+                                <span class="tag-recommended">⭐ Recommended</span>
+                            }
+                        </div>
+                        <div class="badge-row">
+                            <span class="tag-gender @(voice.Gender.ToLower())">
+                                @(voice.Gender == "Female" ? "👩 Female" : "👨 Male")
+                            </span>
+                            <span class="tag-accent">@voice.Country</span>
+                            <span class="tag-region">@voice.Region</span>
+                            <span class="tag-id">@voice.Id</span>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="voice-desc">@voice.Desc</p>
+
+                <!-- Audio Player -->
+                <div class="audio-player-box">
+                    <audio id="audio-@voice.Id" controls preload="none" class="native-audio-player">
+                        <source src="@voice.AudioUrl" type="audio/mpeg" />
+                        Your browser does not support audio playback.
+                    </audio>
+                </div>
+
+                <!-- Action Button -->
+                <div class="card-actions">
+                    @if (isCurrentActive)
+                    {
+                        <div class="btn-applied">
+                            <span>✅ Currently Active on IVR</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <button class="btn-apply-voice" disabled="@_isApplying" @onclick="() => ApplyVoice(voice)">
+                            @if (_isApplying && _applyingVoiceId == voice.Id)
+                            {
+                                <span>⏳ Applying Voice...</span>
+                            }
+                            else
+                            {
+                                <span>⚡ Set as Active IVR Voice</span>
+                            }
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (!FilteredVoices.Any())
+    {
+        <div class="empty-results-box">
+            <span style="font-size: 32px;">🔎</span>
+            <h3>No voices found matching "@_searchQuery"</h3>
+            <p>Try searching for another country (e.g., "Kuwait", "Egypt", "Jordan", "Saudi") or reset filters.</p>
+            <button class="btn-reset-filters" @onclick='() => { _selectedTab = "all"; _searchQuery = ""; }'>
+                Reset All Filters
+            </button>
+        </div>
+    }
+
+    <!-- Quick Script Reference -->
+    <div class="script-reference-card">
+        <div class="script-card-header">
+            <h3>📜 IVR Auto-Pitch Scripts Recorded for Each Voice</h3>
+        </div>
+        <div class="script-card-body">
+            <div class="script-box ar" dir="rtl">
+                <span class="lang-tag">🇸🇦 Arabic Pitch (32 Arab Voices)</span>
+                <p>"مرحباً بكم في جرين كونكريت. نتواصل معكم بخصوص توريد الخرسانة الجاهزة وتصاميم الخلطات الفنية لمشاريعكم. اضغط 1 للتحدث مباشرة مع مهندس المبيعات، أو اضغط 2 لاستلام الكتالوج عبر واتساب."</p>
+            </div>
+            <div class="script-box">
+                <span class="lang-tag">🇺🇸 English Pitch (11 US/UK Voices)</span>
+                <p>"Welcome to Green Concrete. We are reaching out regarding concrete supply and technical mix designs for your active projects. Press 1 to connect directly to our sales engineering consultant, or press 2 to receive our catalog on WhatsApp."</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .voice-testing-wrapper {
+        min-height: calc(100vh - 80px);
+        padding: 24px;
+        background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.08), transparent 40%),
+                    radial-gradient(circle at bottom left, rgba(99, 102, 241, 0.08), transparent 40%),
+                    #f8fafc;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .voice-header-card {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(226, 232, 240, 0.8);
+        border-radius: 16px;
+        padding: 24px 32px;
+        margin-bottom: 24px;
+        box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.04);
+    }
+
+    .header-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(99, 102, 241, 0.1);
+        color: #4f46e5;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        padding: 4px 10px;
+        border-radius: 20px;
+        margin-bottom: 8px;
+    }
+
+    .pulse-dot {
+        width: 6px;
+        height: 6px;
+        background: #4f46e5;
+        border-radius: 50%;
+        animation: pulse-dot 1.5s infinite;
+    }
+
+    @@keyframes pulse-dot {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.4); opacity: 0.4; }
+    }
+
+    .header-title {
+        font-size: 26px;
+        font-weight: 800;
+        color: #0f172a;
+        margin: 0 0 6px 0;
+    }
+
+    .header-subtitle {
+        color: #64748b;
+        font-size: 14px;
+        margin: 0;
+        max-width: 840px;
+        line-height: 1.5;
+    }
+
+    .back-link-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: #ffffff;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+        padding: 10px 20px;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 14px;
+        text-decoration: none;
+        transition: all 0.2s ease;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+
+    .back-link-btn:hover {
+        background: #f1f5f9;
+        border-color: #94a3b8;
+        transform: translateY(-1px);
+    }
+
+    /* Filter Bar */
+    .filter-bar {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+
+    .filter-chips {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .filter-chip {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 16px;
+        border-radius: 30px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .filter-chip:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+    }
+
+    .filter-chip.active {
+        background: #0f172a;
+        color: #ffffff;
+        border-color: #0f172a;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+    }
+
+    .filter-right-controls {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .search-box {
+        display: flex;
+        align-items: center;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 6px 12px;
+        width: 100%;
+        max-width: 440px;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+
+    .search-icon {
+        font-size: 14px;
+        margin-right: 8px;
+        opacity: 0.6;
+    }
+
+    .search-input {
+        border: none;
+        outline: none;
+        width: 100%;
+        font-size: 13px;
+        color: #1e293b;
+    }
+
+    .clear-search-btn {
+        background: none;
+        border: none;
+        color: #94a3b8;
+        cursor: pointer;
+        font-size: 12px;
+    }
+
+    .active-voice-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: #ecfdf5;
+        color: #065f46;
+        border: 1px solid #a7f3d0;
+        padding: 6px 14px;
+        border-radius: 20px;
+        font-size: 13px;
+    }
+
+    .active-dot {
+        width: 8px;
+        height: 8px;
+        background: #10b981;
+        border-radius: 50%;
+    }
+
+    /* Voice Grid */
+    .voice-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+        gap: 20px;
+        margin-bottom: 32px;
+    }
+
+    .voice-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+
+    .voice-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.08);
+        border-color: #cbd5e1;
+    }
+
+    .voice-card.recommended-card {
+        border-color: #fde68a;
+        background: linear-gradient(180deg, #fffbeb 0%, #ffffff 40%);
+    }
+
+    .voice-card.active-card {
+        border: 2px solid #10b981;
+        background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 40%);
+        box-shadow: 0 8px 20px -4px rgba(16, 185, 129, 0.15);
+    }
+
+    .voice-name-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+    }
+
+    .voice-name {
+        font-size: 17px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .tag-recommended {
+        background: #fef3c7;
+        color: #92400e;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 3px 8px;
+        border-radius: 12px;
+    }
+
+    .badge-row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+    }
+
+    .tag-gender {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 6px;
+    }
+
+    .tag-gender.female {
+        background: #fdf2f8;
+        color: #db2777;
+        border: 1px solid #fbcfe8;
+    }
+
+    .tag-gender.male {
+        background: #eff6ff;
+        color: #2563eb;
+        border: 1px solid #bfdbfe;
+    }
+
+    .tag-accent {
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 6px;
+    }
+
+    .tag-region {
+        background: #f8fafc;
+        color: #64748b;
+        font-size: 10px;
+        font-weight: 600;
+        padding: 2px 6px;
+        border-radius: 4px;
+        border: 1px solid #e2e8f0;
+    }
+
+    .tag-id {
+        background: #f8fafc;
+        color: #94a3b8;
+        font-size: 10px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-family: monospace;
+    }
+
+    .voice-desc {
+        font-size: 13px;
+        color: #64748b;
+        margin: 0 0 16px 0;
+        line-height: 1.45;
+        min-height: 38px;
+    }
+
+    /* Audio Player */
+    .audio-player-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 8px;
+        margin-bottom: 16px;
+    }
+
+    .native-audio-player {
+        width: 100%;
+        height: 36px;
+        outline: none;
+    }
+
+    /* Actions */
+    .card-actions {
+        margin-top: auto;
+    }
+
+    .btn-apply-voice {
+        width: 100%;
+        padding: 10px 14px;
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: #ffffff;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 6px;
+        transition: all 0.2s ease;
+    }
+
+    .btn-apply-voice:hover:not(:disabled) {
+        background: linear-gradient(135deg, #059669, #047857);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+    }
+
+    .btn-apply-voice:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .btn-applied {
+        width: 100%;
+        padding: 10px 14px;
+        background: #ecfdf5;
+        color: #047857;
+        border: 1px solid #a7f3d0;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 13px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .empty-results-box {
+        text-align: center;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 48px 24px;
+        margin-bottom: 32px;
+    }
+
+    .empty-results-box h3 {
+        margin: 12px 0 6px 0;
+        color: #0f172a;
+    }
+
+    .empty-results-box p {
+        color: #64748b;
+        margin: 0 0 16px 0;
+    }
+
+    .btn-reset-filters {
+        background: #0f172a;
+        color: #ffffff;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    /* Script Reference Card */
+    .script-reference-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 24px;
+        margin-top: 16px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+
+    .script-card-header h3 {
+        margin: 0 0 16px 0;
+        font-size: 16px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .script-card-body {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+    }
+
+    @@media (max-width: 900px) {
+        .script-card-body {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .script-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 16px;
+    }
+
+    .script-box.ar {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+    }
+
+    .lang-tag {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #64748b;
+        margin-bottom: 8px;
+    }
+
+    .script-box p {
+        margin: 0;
+        font-size: 14px;
+        color: #1e293b;
+        line-height: 1.6;
+    }
+</style>
+
+@code {
+    private List<CRM.Web.Modules.Telephony.VoiceSampleItem> _voices = new();
+    private string _selectedTab = "all";
+    private string _searchQuery = string.Empty;
+    private string _activeVoiceId = "en-US-JennyNeural";
+    private bool _isApplying = false;
+    private string _applyingVoiceId = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _voices = await Telephony.GetVoiceSamplesAsync();
+        
+        // Read active voice if previously saved
+        var configPath = System.IO.Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "audio", "active_voice.json");
+        if (System.IO.File.Exists(configPath))
+        {
+            try
+            {
+                var content = await System.IO.File.ReadAllTextAsync(configPath);
+                var doc = System.Text.Json.JsonDocument.Parse(content);
+                if (doc.RootElement.TryGetProperty("voice_id", out var val))
+                {
+                    _activeVoiceId = val.GetString() ?? "en-US-JennyNeural";
+                }
+            }
+            catch { }
+        }
+    }
+
+    private IEnumerable<CRM.Web.Modules.Telephony.VoiceSampleItem> FilteredVoices
+    {
+        get
+        {
+            var query = _voices.AsEnumerable();
+
+            // Tab filtering
+            query = _selectedTab switch
+            {
+                "female" => query.Where(v => v.Gender == "Female"),
+                "male" => query.Where(v => v.Gender == "Male"),
+                "all-arabic" => query.Where(v => v.Lang == "Arabic"),
+                "gcc" => query.Where(v => v.Region == "Gulf & GCC"),
+                "levant" => query.Where(v => v.Region == "Egypt & Levant"),
+                "maghreb" => query.Where(v => v.Region == "North Africa & Yemen"),
+                "english" => query.Where(v => v.Lang == "English"),
+                _ => query
+            };
+
+            // Search query filtering
+            if (!string.IsNullOrWhiteSpace(_searchQuery))
+            {
+                var q = _searchQuery.Trim().ToLowerInvariant();
+                query = query.Where(v => 
+                    v.Name.ToLowerInvariant().Contains(q) ||
+                    v.Country.ToLowerInvariant().Contains(q) ||
+                    v.Desc.ToLowerInvariant().Contains(q) ||
+                    v.Id.ToLowerInvariant().Contains(q));
+            }
+
+            return query;
+        }
+    }
+
+    private void SetTab(string tab)
+    {
+        _selectedTab = tab;
+    }
+
+    private string GetVoiceName(string voiceId)
+    {
+        var v = _voices.FirstOrDefault(x => x.Id == voiceId);
+        return v != null ? $"{v.Flag} {v.Name} ({v.Gender})" : voiceId;
+    }
+
+    private async Task ApplyVoice(CRM.Web.Modules.Telephony.VoiceSampleItem voice)
+    {
+        _isApplying = true;
+        _applyingVoiceId = voice.Id;
+        StateHasChanged();
+
+        var (success, msg) = await Telephony.ApplyIvrVoiceAsync(voice.Id);
+
+        _isApplying = false;
+        _applyingVoiceId = string.Empty;
+
+        if (success)
+        {
+            _activeVoiceId = voice.Id;
+            Snackbar.Add($"Voice updated! {voice.Flag} {voice.Name} ({voice.Gender}) is now the active IVR voice.", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(msg, Severity.Error);
+        }
+
+        StateHasChanged();
+    }
+}

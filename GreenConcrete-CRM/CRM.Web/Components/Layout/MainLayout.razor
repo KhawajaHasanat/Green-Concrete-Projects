@@ -1,0 +1,779 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AuthStateService Auth
+@inject NavigationManager Nav
+@inject LeadApiService LeadSvc
+@inject CountryStateService CountryState
+
+<MudThemeProvider Theme="_theme" IsDarkMode="_isDarkMode" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<div class="app-shell" data-theme="@(_isDarkMode ? "dark" : "light")" style="@BackgroundStyle">
+
+        <!-- ═══════════════════════════════════════
+             SIDEBAR
+             ═══════════════════════════════════════ -->
+        <nav class="sidebar" id="appSidebar">
+
+            <div class="sidebar-head">
+                <div class="sidebar-brand">
+                    <div class="sidebar-brand-logo" style="background:var(--clr-primary-muted); color:var(--clr-primary);">
+                        <MudIcon Icon="@Icons.Material.Filled.AutoAwesomeMosaic" Size="Size.Medium" />
+                    </div>
+                    <div class="sidebar-brand-text">
+                        <strong>AION</strong>
+                        <span>ERP System</span>
+                    </div>
+                </div>
+                <!-- Hamburger toggle -->
+                <button class="sidebar-toggle-btn"
+                        onclick="document.getElementById('appSidebar').classList.toggle('collapsed')"
+                        title="Toggle menu">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Nav items injected per module with Page-Level Access Control -->
+            <div class="sidebar-nav">
+                <div class="nav-section-label">Platform Core</div>
+                
+                @if (Auth.HasPageAccess("dashboard"))
+                {
+                    <a class="nav-item @(IsActive("dashboard") || IsActive("") ? "active" : "")" href="dashboard" data-label="Dashboard">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.SpaceDashboard" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Dashboard</span>
+                    </a>
+                }
+                
+                @if (Auth.HasPageAccess("leads/pipeline"))
+                {
+                    <a class="nav-item @(IsActive("leads/pipeline") ? "active" : "")" href="leads/pipeline" data-label="Lead Pipeline">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.AutoGraph" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Lead Pipeline</span>
+                    </a>
+                }
+
+                @if (Auth.HasPageAccess("market-intelligence"))
+                {
+                    <a class="nav-item @(IsActive("market-intelligence") ? "active" : "")" href="market-intelligence" data-label="Market Intelligence">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.TravelExplore" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Market Intelligence</span>
+                    </a>
+                }
+
+                @if (Auth.HasPageAccess("calling-module"))
+                {
+                    <a class="nav-item @(IsActive("calling-module") ? "active" : "")" href="calling-module" data-label="Calling Module">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Filled.Phone" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Calling Module</span>
+                    </a>
+                }
+
+                @if (Auth.HasPageAccess("email-module"))
+                {
+                    <a class="nav-item @(IsActive("email-module") ? "active" : "")" href="email-module" data-label="Email Module">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Filled.Email" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Email Module</span>
+                    </a>
+                }
+
+                @if (Auth.HasPageAccess("whatsapp-support"))
+                {
+                    <a class="nav-item @(IsActive("whatsapp-support") ? "active" : "")" href="whatsapp-support" data-label="WhatsApp Support">
+                        <span class="nav-item-icon" style="color: #25D366;"><MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Size="Size.Small" /></span>
+                        <span class="nav-item-label">WhatsApp Inquiries</span>
+                    </a>
+                }
+
+                <div class="nav-divider"></div>
+
+                <div class="nav-section-label">CORE MASTERS</div>
+                
+                @if (Auth.HasPageAccess("leads"))
+                {
+                    <a class="nav-item @(IsActive("leads") ? "active" : "")" href="leads" data-label="Leads">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.PeopleOutline" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Leads</span>
+                    </a>
+                }
+                @if (Auth.HasPageAccess("companies"))
+                {
+                    <a class="nav-item @(IsActive("companies") ? "active" : "")" href="companies" data-label="Companies">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.Domain" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Companies</span>
+                    </a>
+                }
+                @if (Auth.HasPageAccess("contacts"))
+                {
+                    <a class="nav-item @(IsActive("contacts") ? "active" : "")" href="contacts" data-label="Contacts">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.ContactPage" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Contacts</span>
+                    </a>
+                }
+                @if (Auth.HasPageAccess("projects"))
+                {
+                    <a class="nav-item @(IsActive("projects") ? "active" : "")" href="projects" data-label="Projects">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.AccountBalanceWallet" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Projects</span>
+                    </a>
+                }
+                @if (Auth.HasPageAccess("opportunities"))
+                {
+                    <a class="nav-item @(IsActive("opportunities") ? "active" : "")" href="opportunities" data-label="Opportunities">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.Map" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Opportunities</span>
+                    </a>
+                }
+                @if (Auth.HasPageAccess("quotations"))
+                {
+                    <a class="nav-item @(IsActive("quotations") ? "active" : "")" href="quotations" data-label="Quotations">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.LocationCity" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Quotations</span>
+                    </a>
+                }
+                @if (Auth.HasPageAccess("contracts"))
+                {
+                    <a class="nav-item @(IsActive("contracts") ? "active" : "")" href="contracts" data-label="Contracts">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.LocationOn" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Contracts</span>
+                    </a>
+                }
+                @if (Auth.HasPageAccess("activities"))
+                {
+                    <a class="nav-item @(IsActive("activities") ? "active" : "")" href="activities" data-label="Activities">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.Gavel" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Activities</span>
+                    </a>
+                }
+
+                @if (Auth.IsAdmin)
+                {
+                    <div class="nav-divider"></div>
+                    <div class="nav-section-label">ADMINISTRATION</div>
+                    <a class="nav-item @(IsActive("users") ? "active" : "")" href="users" data-label="Users & Access">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.ManageAccounts" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Users & Access</span>
+                    </a>
+                }
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-user">
+                    <div class="user-avatar">
+                        @Auth.Initials
+                    </div>
+                    <div class="user-info">
+                        <div class="user-name">@Auth.DisplayName</div>
+                        <div class="user-role">@Auth.DisplayRole</div>
+                    </div>
+                </div>
+            </div>
+
+        </nav>
+
+        <!-- ═══════════════════════════════════════
+             MAIN CONTENT & TOP BAR
+             ═══════════════════════════════════════ -->
+        <div class="main-content">
+
+            <div class="page-header">
+                <div class="page-header-left">
+                    <div class="page-header-title">AION ERP</div>
+                    <div class="page-header-breadcrumb">Concrete Management System</div>
+                </div>
+
+                <!-- Country & Language Switchers -->
+                <div class="page-header-center" style="display:flex;align-items:center;gap:10px;">
+                    <!-- Country Switcher -->
+                    <div style="display:inline-flex;align-items:center;padding:5px 10px;border:1px solid var(--border-1);border-radius:8px;background:var(--bg-card);color:var(--text-1);font-size:12px;font-weight:600;box-shadow:var(--shadow-card);">
+                        <select value="@CountryState.SelectedCountry" @onchange="OnCountrySelected" style="background:transparent;border:none;color:var(--text-1);font-size:12px;font-weight:600;outline:none;cursor:pointer;">
+                            <option value="" style="background:var(--bg-card-solid);color:var(--text-1);">🌐 All Countries</option>
+                            <option value="SA" style="background:var(--bg-card-solid);color:var(--text-1);">🇸🇦 Saudi Arabia</option>
+                            <option value="AE" style="background:var(--bg-card-solid);color:var(--text-1);">🇦🇪 United Arab Emirates</option>
+                            <option value="EG" style="background:var(--bg-card-solid);color:var(--text-1);">🇪🇬 Egypt</option>
+                            @if (!string.IsNullOrEmpty(CountryState.SelectedCountry) && CountryState.SelectedCountry != "SA" && CountryState.SelectedCountry != "AE" && CountryState.SelectedCountry != "EG")
+                            {
+                                <option value="@CountryState.SelectedCountry" style="background:var(--bg-card-solid);color:var(--text-1);">@GetCountryDropdownLabel(CountryState.SelectedCountry)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Language Switcher -->
+                    <div style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid var(--border-1);border-radius:8px;background:var(--bg-card);color:var(--text-1);font-size:12px;font-weight:600;box-shadow:var(--shadow-card);">
+                        <span style="font-size:14px;">🌐</span>
+                        <select value="@_selectedLanguage" @onchange="OnLanguageSelected" style="background:transparent;border:none;color:var(--text-1);font-size:12px;font-weight:600;outline:none;cursor:pointer;">
+                            <option value="en" style="background:var(--bg-card-solid);color:var(--text-1);">English</option>
+                            <option value="ar" style="background:var(--bg-card-solid);color:var(--text-1);">العربية</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="page-header-right">
+                    
+                    <!-- ── LEAD GENERATION NOTIFICATION BELL ── -->
+                    <div class="header-notif-wrap">
+                        <button class="header-icon-btn @(_isNotifOpen ? "active" : "") @(_hasNewLeadPulse ? "pulse-ring" : "")" title="Lead Generation Notifications" @onclick="ToggleNotifications">
+                            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                      d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                            </svg>
+                            @if (UnreadCount > 0)
+                            {
+                                <span class="header-notif-badge">@UnreadCount</span>
+                            }
+                        </button>
+
+                        @if (_isNotifOpen)
+                        {
+                            <!-- Invisible Backdrop to close -->
+                            <div class="header-notif-backdrop" @onclick="CloseNotifications"></div>
+
+                            <!-- Lead Generation Notification Dropdown -->
+                            <div class="header-notif-dropdown">
+                                <div class="header-notif-head">
+                                    <div>
+                                        <div style="display:flex;align-items:center;gap:8px;">
+                                            <span style="font-weight:700;font-size:0.92rem;color:var(--text-1);">Lead Generation</span>
+                                            <span class="notif-live-badge"><span class="notif-live-dot"></span> LIVE</span>
+                                        </div>
+                                        <div style="font-size:0.70rem;color:var(--text-3);margin-top:2px;">
+                                            @(_lastRefreshedAt.HasValue ? $"Updated {_lastRefreshedAt.Value:hh:mm:ss tt} • 30s Live Sync" : "Multi-Source Acquisition Pipeline Updates")
+                                        </div>
+                                    </div>
+                                    <div class="header-notif-head-actions">
+                                        <button class="notif-btn-icon @(_isRefreshing ? "spin" : "")" @onclick="() => LoadLeadNotificationsAsync(forceRefresh: true)" title="Refresh Live Feeds">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                            </svg>
+                                        </button>
+                                        @if (UnreadCount > 0)
+                                        {
+                                            <button class="notif-btn-text" @onclick="MarkAllAsRead">Mark all read</button>
+                                        }
+                                        <button class="notif-btn-icon" @onclick="CloseNotifications" title="Close">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Filter Tabs -->
+                                <div class="header-notif-tabs">
+                                    <button class="notif-tab @(_selectedTab == "all" ? "active" : "")" @onclick='() => _selectedTab = "all"'>All (@_notifications.Count)</button>
+                                    <button class="notif-tab @(_selectedTab == "meed" ? "active" : "")" @onclick='() => _selectedTab = "meed"'>MEED (@_notifications.Count(n => n.SourceKey == "meed"))</button>
+                                    <button class="notif-tab @(_selectedTab == "whatsapp" ? "active" : "")" @onclick='() => _selectedTab = "whatsapp"'>WhatsApp (@_notifications.Count(n => n.SourceKey == "whatsapp"))</button>
+                                    <button class="notif-tab @(_selectedTab == "maps" ? "active" : "")" @onclick='() => _selectedTab = "maps"'>Google Maps (@_notifications.Count(n => n.SourceKey == "maps"))</button>
+                                    <button class="notif-tab @(_selectedTab == "web" ? "active" : "")" @onclick='() => _selectedTab = "web"'>Web Portal (@_notifications.Count(n => n.SourceKey == "web"))</button>
+                                </div>
+
+                                <!-- Notifications List -->
+                                <div class="header-notif-list">
+                                    @if (FilteredNotifications.Any())
+                                    {
+                                        @foreach (var item in FilteredNotifications)
+                                        {
+                                            <div class="notif-item @(item.IsRead ? "" : "unread")" @onclick="() => OnNotificationClick(item)">
+                                                <div class="notif-icon-box" style="background:@item.SourceBgColor; color:@item.SourceTextColor;">
+                                                    @((MarkupString)item.SourceIconSvg)
+                                                </div>
+                                                <div class="notif-item-body">
+                                                    <div class="notif-item-top">
+                                                        <span class="notif-source-tag" style="background:@item.SourceBadgeBg; color:@item.SourceBadgeColor;">@item.SourceName</span>
+                                                        <span class="notif-time">@item.TimeAgo</span>
+                                                    </div>
+                                                    <div class="notif-title">@item.Title</div>
+                                                    <div class="notif-desc">@item.Description</div>
+                                                    @if (!string.IsNullOrEmpty(item.ValueBadge) || !string.IsNullOrEmpty(item.Region))
+                                                    {
+                                                        <div class="notif-meta">
+                                                            @if (!string.IsNullOrEmpty(item.ValueBadge))
+                                                            {
+                                                                <span class="notif-value-chip">@item.ValueBadge</span>
+                                                            }
+                                                            @if (!string.IsNullOrEmpty(item.Region))
+                                                            {
+                                                                <span class="notif-region-chip">📍 @item.Region</span>
+                                                            }
+                                                        </div>
+                                                    }
+                                                </div>
+                                                @if (!item.IsRead)
+                                                {
+                                                    <span class="notif-unread-dot"></span>
+                                                }
+                                            </div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <div class="notif-empty-state">
+                                            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" width="32" height="32" style="color:var(--text-3);opacity:0.6;">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                                            </svg>
+                                            <div style="font-size:0.82rem;font-weight:600;color:var(--text-2);margin-top:8px;">No lead notifications</div>
+                                            <div style="font-size:0.72rem;color:var(--text-3);">All caught up on @(_selectedTab.ToUpper()) stream!</div>
+                                        </div>
+                                    }
+                                </div>
+
+                                <!-- Footer Action -->
+                                <div class="header-notif-footer">
+                                    <a href="leads" class="notif-footer-link" @onclick="CloseNotifications">
+                                        <span>View all leads in CRM Pipeline</span>
+                                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="14" height="14">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                                        </svg>
+                                    </a>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- ── USER PROFILE CHIP & DROPDOWN ── -->
+                    <div class="uc-wrap" style="position:relative;">
+                        <button class="uc-chip" @onclick="() => _isUserDropOpen = !_isUserDropOpen" title="User Profile & Appearance">
+                            <div class="uc-avatar">
+                                <span class="uc-initials">@Auth.Initials</span>
+                            </div>
+                            <div class="uc-info" style="text-align:left;">
+                                <div class="uc-name">@Auth.DisplayName</div>
+                                <div class="uc-role">@Auth.DisplayRole</div>
+                            </div>
+                            <svg class="uc-caret" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="12" height="12">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+
+                        @if (_isUserDropOpen)
+                        {
+                            <div class="uc-backdrop open" @onclick="() => _isUserDropOpen = false"></div>
+
+                            <div class="uc-drop open">
+                                <div class="uc-drop-header">
+                                    <div class="uc-drop-avatar">
+                                        <span class="uc-drop-initials">@Auth.Initials</span>
+                                    </div>
+                                    <div>
+                                        <div class="uc-drop-name">@Auth.DisplayName</div>
+                                        <div class="uc-drop-email">@Auth.DisplayEmail</div>
+                                        <span class="uc-drop-badge">@Auth.DisplayRole</span>
+                                    </div>
+                                </div>
+
+                                <div class="uc-drop-divider"></div>
+                                <div class="uc-drop-section-label">APPEARANCE</div>
+
+                                <div class="uc-theme-row">
+                                    <button class="uc-theme-btn @(_isDarkMode ? "active" : "")" @onclick="() => _isDarkMode = true">
+                                        <MudIcon Icon="@Icons.Material.Filled.DarkMode" Size="Size.Small" />
+                                        Dark
+                                    </button>
+                                    <button class="uc-theme-btn @(!_isDarkMode ? "active" : "")" @onclick="() => _isDarkMode = false">
+                                        <MudIcon Icon="@Icons.Material.Filled.LightMode" Size="Size.Small" />
+                                        Light
+                                    </button>
+                                </div>
+
+                                <div class="uc-drop-divider" style="margin-top:8px;"></div>
+
+                                <button class="uc-drop-item uc-drop-item--danger" @onclick="Logout">
+                                    <MudIcon Icon="@Icons.Material.Outlined.Logout" Size="Size.Small" />
+                                    <span>Sign Out</span>
+                                </button>
+                            </div>
+                        }
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="page-body">
+                @Body
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- KHADRA AI LIVE CHATBOT WIDGET -->
+    <AiAgent />
+
+@code {
+    private bool _isDarkMode = false;
+    private bool _isNotifOpen = false;
+    private bool _isRefreshing = false;
+    private bool _hasNewLeadPulse = false;
+    private DateTime? _lastRefreshedAt;
+    private bool _isUserDropOpen = false;
+    private string _selectedLanguage = "en";
+    private string _selectedTab = "all";
+
+    private readonly HashSet<string> _readNotificationIds = new();
+    private List<LeadNotificationItem> _notifications = new();
+    private CancellationTokenSource? _notifPollerCts;
+
+    private int UnreadCount => _notifications.Count(n => !n.IsRead);
+
+    private IEnumerable<LeadNotificationItem> FilteredNotifications => _selectedTab switch
+    {
+        "meed" => _notifications.Where(n => n.SourceKey == "meed"),
+        "whatsapp" => _notifications.Where(n => n.SourceKey == "whatsapp"),
+        "maps" => _notifications.Where(n => n.SourceKey == "maps"),
+        "web" => _notifications.Where(n => n.SourceKey == "web"),
+        _ => _notifications
+    };
+
+    private string BackgroundCountryCode => string.IsNullOrEmpty(CountryState.SelectedCountry) || CountryState.SelectedCountry == "SA" 
+        ? "KSA" 
+        : CountryState.SelectedCountry == "AE" 
+            ? "UAE" 
+            : "EGY";
+
+    private string BackgroundStyle => $"background-image: url('/images/backgrounds/{BackgroundCountryCode}{(_isDarkMode ? "Dark" : "Light")}.png') !important; background-size: cover !important; background-position: center center !important; background-attachment: fixed !important; background-repeat: no-repeat !important;";
+
+    protected override async Task OnInitializedAsync()
+    {
+        CountryState.OnCountryChanged += OnCountryStateChanged;
+        Auth.OnChange += OnAuthStateChanged;
+        await LoadLeadNotificationsAsync();
+        StartNotificationPoller();
+    }
+
+    private void StartNotificationPoller()
+    {
+        _notifPollerCts?.Cancel();
+        _notifPollerCts = new CancellationTokenSource();
+        var token = _notifPollerCts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+            while (!token.IsCancellationRequested && await timer.WaitForNextTickAsync(token))
+            {
+                try
+                {
+                    await InvokeAsync(async () =>
+                    {
+                        await LoadLeadNotificationsAsync(forceRefresh: false);
+                        StateHasChanged();
+                    });
+                }
+                catch { }
+            }
+        }, token);
+    }
+
+    private async void OnCountryStateChanged()
+    {
+        await LoadLeadNotificationsAsync(forceRefresh: true);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async void OnAuthStateChanged()
+    {
+        if (!Auth.IsAuthenticated) return;
+        await LoadLeadNotificationsAsync(forceRefresh: true);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        CountryState.OnCountryChanged -= OnCountryStateChanged;
+        Auth.OnChange -= OnAuthStateChanged;
+        _notifPollerCts?.Cancel();
+        _notifPollerCts?.Dispose();
+    }
+
+    private async Task LoadLeadNotificationsAsync(bool forceRefresh = false)
+    {
+        if (!Auth.IsAuthenticated) return;
+        if (_isRefreshing && !forceRefresh) return;
+        _isRefreshing = true;
+
+        try
+        {
+            var country = string.IsNullOrWhiteSpace(CountryState.SelectedCountry) ? null : CountryState.SelectedCountry;
+            var result = await LeadSvc.GetPagedAsync(country: country, pageSize: 25);
+
+            if (result?.Items != null && result.Items.Any())
+            {
+                var previousFirstId = _notifications.FirstOrDefault()?.Id;
+                var freshItems = new List<LeadNotificationItem>();
+
+                foreach (var l in result.Items)
+                {
+                    freshItems.Add(MapLeadToNotification(l, _readNotificationIds));
+                }
+
+                _notifications = freshItems;
+                _lastRefreshedAt = DateTime.Now;
+
+                // Detect if a brand new lead arrived at the top
+                var currentFirstId = _notifications.FirstOrDefault()?.Id;
+                if (!string.IsNullOrEmpty(previousFirstId) && previousFirstId != currentFirstId && !_isNotifOpen)
+                {
+                    _hasNewLeadPulse = true;
+                }
+            }
+        }
+        catch
+        {
+            // Maintain existing notifications gracefully if network/API drops
+        }
+        finally
+        {
+            _isRefreshing = false;
+        }
+    }
+
+    private static LeadNotificationItem MapLeadToNotification(LeadListDto l, HashSet<string> readIds)
+    {
+        var (srcKey, srcName, badgeBg, badgeClr, bgClr, textClr, iconSvg) = GetSourceVisuals(l.Source);
+        var id = $"lead-{l.Id}";
+        var isRead = readIds.Contains(id);
+
+        var title = !string.IsNullOrWhiteSpace(l.ProjectName)
+            ? l.ProjectName
+            : (!string.IsNullOrWhiteSpace(l.CompanyName) ? l.CompanyName : $"Lead #{l.Id}");
+
+        var descParts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(l.CompanyName) && l.CompanyName != title)
+            descParts.Add(l.CompanyName);
+        if (!string.IsNullOrWhiteSpace(l.ContactName))
+            descParts.Add($"Contact: {l.ContactName}");
+        if (!string.IsNullOrWhiteSpace(l.ContactPhone))
+            descParts.Add(PhoneFormatter.Format(l.ContactPhone));
+        if (descParts.Count == 0)
+            descParts.Add($"Stage: {l.Stage}");
+        var description = string.Join(" • ", descParts);
+
+        string? valBadge = null;
+        if (l.EstimatedValue.HasValue && l.EstimatedValue.Value > 0)
+        {
+            valBadge = FormatCurrency(l.EstimatedValue.Value, l.CompanyCountry ?? "SA");
+        }
+
+        var region = !string.IsNullOrWhiteSpace(l.SiteRegion)
+            ? l.SiteRegion
+            : (!string.IsNullOrWhiteSpace(l.CompanyCountry) ? l.CompanyCountry : null);
+
+        return new LeadNotificationItem
+        {
+            Id = id,
+            SourceKey = srcKey,
+            SourceName = srcName,
+            SourceBadgeBg = badgeBg,
+            SourceBadgeColor = badgeClr,
+            SourceBgColor = bgClr,
+            SourceTextColor = textClr,
+            SourceIconSvg = iconSvg,
+            Title = title,
+            Description = description,
+            ValueBadge = valBadge,
+            Region = region,
+            Timestamp = l.CreatedAt,
+            TimeAgo = FormatRelativeTime(l.CreatedAt),
+            IsRead = isRead,
+            TargetUrl = $"/leads/{l.Id}"
+        };
+    }
+
+    private static (string key, string name, string badgeBg, string badgeClr, string bgClr, string textClr, string iconSvg) GetSourceVisuals(LeadSource src) => src switch
+    {
+        LeadSource.MEED or LeadSource.BNCNetwork or LeadSource.TenderPortal => (
+            "meed",
+            "MEED Projects",
+            "rgba(99,102,241,0.12)",
+            "#6366f1",
+            "rgba(99,102,241,0.15)",
+            "#818cf8",
+            "<svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='2'><path stroke-linecap='round' stroke-linejoin='round' d='M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4'/></svg>"
+        ),
+        LeadSource.WhatsApp => (
+            "whatsapp",
+            "WhatsApp Inbound",
+            "rgba(16,185,129,0.12)",
+            "#10b981",
+            "rgba(16,185,129,0.15)",
+            "#10b981",
+            "<svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='2'><path stroke-linecap='round' stroke-linejoin='round' d='M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z'/></svg>"
+        ),
+        LeadSource.GoogleMaps => (
+            "maps",
+            "Google Maps",
+            "rgba(245,158,11,0.12)",
+            "#f59e0b",
+            "rgba(245,158,11,0.15)",
+            "#f59e0b",
+            "<svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='2'><path stroke-linecap='round' stroke-linejoin='round' d='M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z'/><path stroke-linecap='round' stroke-linejoin='round' d='M15 11a3 3 0 11-6 0 3 3 0 016 0z'/></svg>"
+        ),
+        _ => (
+            "web",
+            "Web Lead",
+            "rgba(59,130,246,0.12)",
+            "#3b82f6",
+            "rgba(59,130,246,0.15)",
+            "#3b82f6",
+            "<svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='2'><path stroke-linecap='round' stroke-linejoin='round' d='M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9'/></svg>"
+        )
+    };
+
+    private static string FormatRelativeTime(DateTime dt)
+    {
+        var diff = DateTime.Now - dt;
+        if (diff.TotalSeconds < 0) return "Just now";
+        if (diff.TotalSeconds < 60) return "Just now";
+        if (diff.TotalMinutes < 60) return $"{(int)diff.TotalMinutes}m ago";
+        if (diff.TotalHours < 24) return $"{(int)diff.TotalHours}h ago";
+        if (diff.TotalDays < 2) return "Yesterday";
+        if (diff.TotalDays < 7) return $"{(int)diff.TotalDays}d ago";
+        return dt.ToString("MMM dd");
+    }
+
+    private static string FormatCurrency(decimal val, string country)
+    {
+        var curr = country.ToUpperInvariant() switch
+        {
+            "AE" or "UAE" => "AED",
+            "EG" or "EGY" => "EGP",
+            "JO" => "JOD",
+            "IQ" => "IQD",
+            _ => "SAR"
+        };
+        return $"{curr} {val:N0}";
+    }
+
+    private void ToggleNotifications()
+    {
+        _isNotifOpen = !_isNotifOpen;
+        if (_isNotifOpen)
+        {
+            _isUserDropOpen = false;
+            _hasNewLeadPulse = false;
+            // Update relative time strings when opened
+            foreach (var n in _notifications)
+            {
+                n.TimeAgo = FormatRelativeTime(n.Timestamp);
+            }
+        }
+    }
+
+    private void CloseNotifications() => _isNotifOpen = false;
+
+    private void MarkAllAsRead()
+    {
+        foreach (var n in _notifications)
+        {
+            n.IsRead = true;
+            _readNotificationIds.Add(n.Id);
+        }
+    }
+
+    private void OnNotificationClick(LeadNotificationItem item)
+    {
+        item.IsRead = true;
+        _readNotificationIds.Add(item.Id);
+        _isNotifOpen = false;
+        Nav.NavigateTo(item.TargetUrl);
+    }
+
+    private void OnCountrySelected(ChangeEventArgs e)
+    {
+        if (e.Value is string val)
+        {
+            CountryState.SetCountry(val);
+        }
+    }
+
+    private string GetCountryDropdownLabel(string code) => code switch
+    {
+        "JO" => "🇯🇴 Jordan",
+        "IQ" => "🇮🇶 Iraq",
+        "LB" => "🇱🇧 Lebanon",
+        "SY" => "🇸🇾 Syria",
+        _ => $"🌐 {code}"
+    };
+
+    private string GetCountryFlag(string? code) => code switch
+    {
+        "SA" or "KSA" => "🇸🇦",
+        "AE" or "UAE" => "🇦🇪",
+        "EG" or "EGY" => "🇪🇬",
+        _ => "🌐"
+    };
+
+    private void OnLanguageSelected(ChangeEventArgs e)
+    {
+        if (e.Value is string val && !string.IsNullOrEmpty(val))
+        {
+            _selectedLanguage = val;
+        }
+    }
+
+    private MudTheme _theme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#10b981",
+            AppbarBackground = "#f2f8f4d9",
+            Background = "#00000000",
+            Surface = "#ffffffd9",
+            TextPrimary = "#111827",
+            TextSecondary = "#4b5563"
+        },
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#10b981",
+            AppbarBackground = "#122016d9",
+            Background = "#00000000",
+            Surface = "#122016d9",
+            TextPrimary = "#f0fdf4",
+            TextSecondary = "#a3c9ae"
+        }
+    };
+
+    private bool IsActive(string href)
+    {
+        var relative = Nav.ToBaseRelativePath(Nav.Uri);
+        if (relative.Contains('?')) relative = relative.Split('?')[0];
+        if (relative.Contains('#')) relative = relative.Split('#')[0];
+
+        var path = href.TrimStart('/');
+        if (string.IsNullOrEmpty(path)) return string.IsNullOrEmpty(relative);
+
+        return relative.Equals(path, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void ToggleDarkMode() => _isDarkMode = !_isDarkMode;
+
+    private void Logout()
+    {
+        Auth.Logout();
+        Nav.NavigateTo("login", true);
+    }
+
+    public class LeadNotificationItem
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString();
+        public string SourceKey { get; set; } = "meed";
+        public string SourceName { get; set; } = "MEED Projects";
+        public string SourceBadgeBg { get; set; } = "rgba(99,102,241,0.12)";
+        public string SourceBadgeColor { get; set; } = "#6366f1";
+        public string SourceBgColor { get; set; } = "rgba(99,102,241,0.15)";
+        public string SourceTextColor { get; set; } = "#818cf8";
+        public string SourceIconSvg { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string? ValueBadge { get; set; }
+        public string? Region { get; set; }
+        public string TimeAgo { get; set; } = "Just now";
+        public DateTime Timestamp { get; set; } = DateTime.UtcNow;
+        public bool IsRead { get; set; }
+        public string TargetUrl { get; set; } = "leads";
+    }
+}

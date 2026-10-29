@@ -1,0 +1,407 @@
+@page "/projects/{Id:int}"
+@rendermode InteractiveServer
+@inject ProjectApiService ProjectApi
+@inject NavigationManager Nav
+@inject AuthStateService Auth
+@inject ISnackbar Snackbar
+@inject WhatsAppService WhatsAppSvc
+@using CRM.Shared.Enums
+@using CRM.Shared.Utils
+@using CRM.Web.Services
+@using CRM.Web.Modules.Telephony
+
+<PageTitle>@(_project != null ? $"{_project.Name} — Project Details" : "Project Details")</PageTitle>
+
+<div class="page-container" style="max-width:1400px;margin:0 auto;padding:24px 16px;">
+
+    <!-- TOP BREADCRUMB & BACK BUTTON -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Color="Color.Default"
+                   OnClick="@(() => Nav.NavigateTo("projects"))"
+                   Style="text-transform:none;font-weight:700;color:var(--text-2);">
+            Back to Projects
+        </MudButton>
+        @if (_project != null)
+        {
+            <div style="display:flex;align-items:center;gap:10px;">
+                @if (_project.LeadId.HasValue)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Assignment"
+                               OnClick="@(() => Nav.NavigateTo($"leads/{_project.LeadId.Value}"))"
+                               Style="font-weight:700;text-transform:none;border-radius:8px;">
+                        View CRM Lead
+                    </MudButton>
+                }
+                <MudButton Variant="Variant.Outlined" Color="Color.Success" StartIcon="@Icons.Material.Filled.Business"
+                           OnClick="@(() => Nav.NavigateTo($"companies/{_project.CompanyId}"))"
+                           Style="font-weight:700;text-transform:none;border-radius:8px;">
+                    View Contractor Company
+                </MudButton>
+            </div>
+        }
+    </div>
+
+    @if (_loading)
+    {
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:350px;gap:16px;">
+            <MudProgressCircular Color="Color.Success" Indeterminate="true" Size="Size.Large" />
+            <span style="color:var(--text-3);font-size:14px;font-weight:600;">Loading project specifications...</span>
+        </div>
+    }
+    else if (_project == null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Style="border-radius:12px;">
+            Project not found or unable to load details.
+        </MudAlert>
+    }
+    else
+    {
+        <!-- PROJECT HEADER BANNER -->
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:24px;padding:20px 24px;background:var(--bg-card);border:1px solid var(--border-1);border-radius:16px;box-shadow:var(--shadow-card);">
+            <div style="display:flex;align-items:center;gap:16px;">
+                <div style="width:52px;height:52px;border-radius:14px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.30);display:flex;align-items:center;justify-content:center;color:#2563eb;flex-shrink:0;">
+                    <MudIcon Icon="@Icons.Material.Filled.Apartment" Style="font-size:28px;" />
+                </div>
+                <div>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <span style="font-size:20px;font-weight:800;color:var(--text-1);line-height:1.2;">
+                            @_project.Name
+                        </span>
+                        @{
+                            var badge = GetCountryBadgeInfo(_project.Country, _project.SiteRegion);
+                        }
+                        <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:6px;font-size:11.5px;font-weight:700;@badge.Style">
+                            <span>@badge.Flag</span>
+                            <span>@badge.Code</span>
+                        </span>
+                        <span style="display:inline-block;padding:3px 10px;border-radius:6px;font-size:11.5px;font-weight:700;@GetStageStyle(_project.Stage)">
+                            @_project.Stage.ToString()
+                        </span>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-2);margin-top:4px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                        <span>Project ID: #@_project.Id</span>
+                        <span>•</span>
+                        <span>MEED Ref: @(_project.TenderNumber ?? "MEED")</span>
+                        <span>•</span>
+                        <span style="color:#059669;font-weight:700;">📅 MEED Last Updated: @_project.CreatedAt.ToString("dd MMM yyyy")</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN DETAIL GRID -->
+        <MudGrid Spacing="3">
+            
+            <!-- LEFT COLUMN: SPECIFICATIONS & FINANCIALS -->
+            <MudItem xs="12" md="7">
+                
+                <!-- 1. PROJECT SPECIFICATIONS CARD -->
+                <MudPaper Elevation="1" Style="padding:24px;border-radius:16px;background:var(--bg-card);border:1px solid var(--border-1);margin-bottom:20px;">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+                        <MudIcon Icon="@Icons.Material.Filled.Info" Style="color:#10b981;" />
+                        <MudText Typo="Typo.h6" Style="font-weight:800;color:var(--text-1);">Project Specifications</MudText>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:16px;margin-bottom:20px;">
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">Project Name</div>
+                            <div style="font-size:14px;font-weight:700;color:var(--text-1);margin-top:3px;">@_project.Name</div>
+                        </div>
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">MEED / Tender Ref</div>
+                            <div style="font-size:14px;font-weight:700;margin-top:3px;display:flex;align-items:center;gap:6px;">
+                                @{
+                                    var pMeedUrl = GetMeedUrl(_project.TenderNumber);
+                                }
+                                @if (!string.IsNullOrEmpty(pMeedUrl))
+                                {
+                                    <a href="@pMeedUrl" target="_blank"
+                                       title="Click to open MEED Platform Project"
+                                       style="color:#2563eb;text-decoration:none;display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.25);border-radius:6px;transition:all .2s;font-weight:700;">
+                                        <span>@(_project.TenderNumber ?? "MEED Project")</span>
+                                        <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Style="font-size:14px;color:#2563eb;" />
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span style="color:#3b82f6;">@(_project.TenderNumber ?? "—")</span>
+                                }
+                            </div>
+                        </div>
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">MEED Platform Date</div>
+                            <div style="font-size:14px;font-weight:700;color:#10b981;margin-top:3px;">📅 @_project.CreatedAt.ToString("dd MMM yyyy")</div>
+                        </div>
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">Sector / Industry</div>
+                            <div style="font-size:14px;font-weight:600;color:var(--text-1);margin-top:3px;">@(_project.Description ?? "Construction")</div>
+                        </div>
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">Project Stage</div>
+                            <div style="font-size:14px;font-weight:700;color:#10b981;margin-top:3px;">@_project.Stage.ToString()</div>
+                        </div>
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">City / Location</div>
+                            <div style="font-size:14px;font-weight:600;color:var(--text-1);margin-top:3px;">📍 @(_project.SiteRegion ?? "—")</div>
+                        </div>
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">Site Address</div>
+                            <div style="font-size:14px;font-weight:600;color:var(--text-1);margin-top:3px;">@(_project.SiteAddress ?? "—")</div>
+                        </div>
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">Project Type</div>
+                            <div style="font-size:14px;font-weight:600;color:var(--text-1);margin-top:3px;">@_project.Type.ToString()</div>
+                        </div>
+                    </div>
+
+                    <!-- Scope / Description -->
+                    <div style="background:rgba(255,255,255,0.03);padding:14px;border-radius:10px;border:1px solid var(--border-1);">
+                        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);margin-bottom:6px;">Scope of Work & Notes</div>
+                        <div style="font-size:13px;color:var(--text-1);line-height:1.5;white-space:pre-wrap;">
+                            @(_project.Description ?? "No additional scope notes logged for this project.")
+                        </div>
+                    </div>
+                </MudPaper>
+
+                <!-- 2. FINANCIAL & READY-MIX VOLUME CARD -->
+                <MudPaper Elevation="1" Style="padding:24px;border-radius:16px;background:var(--bg-card);border:1px solid var(--border-1);margin-bottom:20px;">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:18px;">
+                        <MudIcon Icon="@Icons.Material.Filled.AttachMoney" Style="color:#10b981;" />
+                        <MudText Typo="Typo.h6" Style="font-weight:800;color:var(--text-1);">Financial & Concrete Estimates</MudText>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:20px;">
+                        <div style="background:rgba(16,185,129,0.08);padding:16px;border-radius:12px;border:1px solid rgba(16,185,129,0.2);">
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#059669;letter-spacing:.05em;">Estimated Project Value</div>
+                            <div style="font-size:22px;font-weight:800;color:#059669;margin-top:4px;">
+                                @if (_project.EstimatedValue.HasValue && _project.EstimatedValue.Value > 0)
+                                {
+                                    <span>@_project.EstimatedValue.Value.ToString("N0") SAR</span>
+                                }
+                                else
+                                {
+                                    <span style="font-size:16px;color:var(--text-3);">Undisclosed</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div style="background:rgba(59,130,246,0.08);padding:16px;border-radius:12px;border:1px solid rgba(59,130,246,0.2);">
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#2563eb;letter-spacing:.05em;">Estimated Concrete Volume</div>
+                            <div style="font-size:22px;font-weight:800;color:#2563eb;margin-top:4px;">
+                                @if (_project.EstimatedVolume.HasValue && _project.EstimatedVolume.Value > 0)
+                                {
+                                    <span>@_project.EstimatedVolume.Value.ToString("N0") m³</span>
+                                }
+                                else
+                                {
+                                    <span style="font-size:16px;color:var(--text-3);">Based on Scope</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </MudPaper>
+
+            </MudItem>
+
+            <!-- RIGHT COLUMN: CONTRACTOR, STAKEHOLDERS & LEADS -->
+            <MudItem xs="12" md="5">
+                
+                <!-- 3. CONTRACTOR / CLIENT CARD -->
+                <MudPaper Elevation="1" Style="padding:24px;border-radius:16px;background:var(--bg-card);border:1px solid var(--border-1);margin-bottom:20px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <MudIcon Icon="@Icons.Material.Filled.Business" Style="color:#3b82f6;" />
+                            <MudText Typo="Typo.h6" Style="font-weight:800;color:var(--text-1);">Contractor / Client</MudText>
+                        </div>
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                                   OnClick="@(() => Nav.NavigateTo($"companies/{_project.CompanyId}"))"
+                                   Style="font-weight:700;text-transform:none;font-size:11px;">
+                            Company Profile →
+                        </MudButton>
+                    </div>
+
+                    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+                        <div style="width:42px;height:42px;border-radius:10px;background:rgba(59,130,246,0.12);display:flex;align-items:center;justify-content:center;color:#2563eb;font-weight:800;font-size:16px;flex-shrink:0;">
+                            @(!string.IsNullOrWhiteSpace(_project.CompanyName) ? _project.CompanyName[0].ToString().ToUpper() : "C")
+                        </div>
+                        <div>
+                            <a href="companies/@_project.CompanyId" style="font-size:15px;font-weight:700;color:var(--text-1);text-decoration:none;display:block;">
+                                @_project.CompanyName
+                            </a>
+                            <div style="font-size:12px;color:var(--text-2);margin-top:2px;">
+                                Contractor Role: Main / EPC Contractor
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(_project.CompanyPhone))
+                    {
+                        <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-1);padding:10px 12px;background:rgba(255,255,255,0.03);border-radius:8px;border:1px solid var(--border-1);">
+                            <MudIcon Icon="@Icons.Material.Filled.Phone" Style="font-size:16px;color:#10b981;" />
+                            <a href="@($"/calling-module?number={TelephonyService.SanitizeNumber(_project.CompanyPhone)}&name={Uri.EscapeDataString(_project.CompanyName ?? "Company")}")" 
+                               title="Open in Calling Module Softphone (+@TelephonyService.SanitizeNumber(_project.CompanyPhone))"
+                               style="color:var(--text-1);text-decoration:none;font-weight:600;">
+                                @PhoneFormatter.Format(_project.CompanyPhone)
+                            </a>
+                        </div>
+                    }
+                </MudPaper>
+
+                <!-- 4. KEY CONTACTS / DECISION MAKERS CARD -->
+                <MudPaper Elevation="1" Style="padding:24px;border-radius:16px;background:var(--bg-card);border:1px solid var(--border-1);margin-bottom:20px;">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+                        <MudIcon Icon="@Icons.Material.Filled.People" Style="color:#10b981;" />
+                        <MudText Typo="Typo.h6" Style="font-weight:800;color:var(--text-1);">Key Decision Makers (@_project.Contacts.Count)</MudText>
+                    </div>
+
+                    @if (_project.Contacts.Count == 0)
+                    {
+                        <div style="color:var(--text-3);font-size:13px;text-align:center;padding:16px;">
+                            No specific contact person logged yet. Outreach is routed to contractor head office.
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="display:flex;flex-direction:column;gap:12px;">
+                            @foreach (var c in _project.Contacts)
+                            {
+                                <div style="padding:12px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-1);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                                    <div style="display:flex;align-items:center;gap:10px;">
+                                        <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg, #10b981, #06b6d4);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px;flex-shrink:0;">
+                                            @(!string.IsNullOrWhiteSpace(c.Name) ? c.Name[0].ToString().ToUpper() : "U")
+                                        </div>
+                                        <div>
+                                            <div style="font-weight:700;font-size:13px;color:var(--text-1);">@c.Name</div>
+                                            <div style="font-size:11px;color:var(--text-3);">@(c.Title ?? c.Role.ToString())</div>
+                                        </div>
+                                    </div>
+
+                                    <div style="display:flex;align-items:center;gap:6px;">
+                                        @if (!string.IsNullOrEmpty(c.Phone))
+                                        {
+                                            <a href="@($"/calling-module?number={TelephonyService.SanitizeNumber(c.Phone)}&name={Uri.EscapeDataString(c.Name ?? "Contact")}")" 
+                                               title="Call via Softphone (+@TelephonyService.SanitizeNumber(c.Phone))"
+                                               style="width:28px;height:28px;border-radius:6px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.25);display:flex;align-items:center;justify-content:center;color:#10b981;text-decoration:none;">
+                                                <MudIcon Icon="@Icons.Material.Filled.Phone" Style="font-size:14px;" />
+                                            </a>
+                                            <button type="button" @onclick="@(() => WhatsAppSvc.OpenWhatsAppOrShowDialogAsync(c.Phone, c.Name, c.Email, c.Id))" title="WhatsApp"
+                                                    style="width:28px;height:28px;border-radius:6px;background:rgba(37,211,102,0.12);border:1px solid rgba(37,211,102,0.30);display:inline-flex;align-items:center;justify-content:center;color:#25D366;cursor:pointer;">
+                                                <MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Style="font-size:14px;" />
+                                            </button>
+                                        }
+                                        @if (!string.IsNullOrEmpty(c.Email))
+                                        {
+                                            <a href="mailto:@c.Email" title="Email"
+                                               style="width:28px;height:28px;border-radius:6px;background:rgba(2,132,199,0.12);border:1px solid rgba(2,132,199,0.25);display:flex;align-items:center;justify-content:center;color:#0284c7;text-decoration:none;">
+                                                <MudIcon Icon="@Icons.Material.Filled.Email" Style="font-size:14px;" />
+                                            </a>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </MudPaper>
+
+            </MudItem>
+        </MudGrid>
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private ProjectDetailDto? _project;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("login"); return; }
+        await LoadProject();
+    }
+
+    private async Task LoadProject()
+    {
+        _loading = true;
+        try
+        {
+            _project = await ProjectApi.GetDetailAsync(Id);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading project: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private (string Flag, string Code, string Style) GetCountryBadgeInfo(string? country, string? siteRegion = null)
+    {
+        var raw = (siteRegion ?? country ?? "").Trim();
+        var rawLower = raw.ToLowerInvariant();
+
+        if (rawLower.Contains("riyadh") || rawLower.Contains("jeddah") || rawLower.Contains("dammam") ||
+            rawLower.Contains("khobar") || rawLower.Contains("neom") || rawLower.Contains("red sea") ||
+            rawLower.Contains("makkah") || rawLower.Contains("medina") || rawLower.Contains("saudi") ||
+            raw.Equals("SA", StringComparison.OrdinalIgnoreCase) || raw.Equals("KSA", StringComparison.OrdinalIgnoreCase))
+        {
+            return ("🇸🇦", "SA KSA", "background:rgba(16,185,129,0.15);color:#059669;border:1px solid rgba(16,185,129,0.3);");
+        }
+
+        if (rawLower.Contains("dubai") || rawLower.Contains("abu dhabi") || rawLower.Contains("sharjah") ||
+            rawLower.Contains("ajman") || rawLower.Contains("fujairah") || rawLower.Contains("ras al khaimah") ||
+            rawLower.Contains("emirates") || raw.Equals("AE", StringComparison.OrdinalIgnoreCase) || raw.Equals("UAE", StringComparison.OrdinalIgnoreCase))
+        {
+            return ("🇦🇪", "AE UAE", "background:rgba(2,132,199,0.15);color:#0284c7;border:1px solid rgba(2,132,199,0.3);");
+        }
+
+        if (rawLower.Contains("cairo") || rawLower.Contains("giza") || rawLower.Contains("alexandria") ||
+            rawLower.Contains("suez") || rawLower.Contains("aswan") || rawLower.Contains("egypt") ||
+            raw.Equals("EG", StringComparison.OrdinalIgnoreCase) || raw.Equals("EGY", StringComparison.OrdinalIgnoreCase))
+        {
+            return ("🇪🇬", "EG Egypt", "background:rgba(217,119,6,0.15);color:#d97706;border:1px solid rgba(217,119,6,0.3);");
+        }
+
+        return ("🌐", "GCC Region", "background:rgba(100,116,139,0.15);color:#64748b;border:1px solid rgba(100,116,139,0.3);");
+    }
+
+    private string GetStageStyle(ProjectStage stage) => stage switch
+    {
+        ProjectStage.Planning => "background:rgba(59,130,246,0.12);color:#2563eb;border:1px solid rgba(59,130,246,0.25);",
+        ProjectStage.Tender or ProjectStage.Awarded => "background:rgba(245,158,11,0.12);color:#d97706;border:1px solid rgba(245,158,11,0.25);",
+        ProjectStage.Construction => "background:rgba(16,185,129,0.12);color:#059669;border:1px solid rgba(16,185,129,0.25);",
+        ProjectStage.Completed => "background:rgba(100,116,139,0.12);color:#64748b;border:1px solid rgba(100,116,139,0.25);",
+        _ => "background:rgba(100,116,139,0.12);color:#64748b;border:1px solid rgba(100,116,139,0.25);"
+    };
+
+    private string CleanPhoneForWhatsApp(string phone)
+    {
+        return System.Text.RegularExpressions.Regex.Replace(phone, @"[^\d]", "");
+    }
+
+    private string? GetMeedUrl(string? tenderRef)
+    {
+        if (string.IsNullOrWhiteSpace(tenderRef)) return null;
+
+        var clean = tenderRef.Trim();
+        if (clean.StartsWith("MEED-", StringComparison.OrdinalIgnoreCase))
+        {
+            var id = clean.Substring(5).Trim();
+            if (long.TryParse(id, out var numId))
+            {
+                return $"https://premium.meedprojects.com/Projects/Overview/{numId}";
+            }
+        }
+        else if (long.TryParse(clean, out var numId))
+        {
+            return $"https://premium.meedprojects.com/Projects/Overview/{numId}";
+        }
+        else if (clean.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || clean.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return clean;
+        }
+
+        return null;
+    }
+}

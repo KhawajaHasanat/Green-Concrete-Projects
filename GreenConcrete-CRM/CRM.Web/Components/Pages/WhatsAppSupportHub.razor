@@ -1,0 +1,3515 @@
+@page "/whatsapp-support"
+@rendermode InteractiveServer
+@using CRM.Web.Modules.Telephony
+@using CRM.Shared.DTOs
+@inject WhatsAppInquiryApiClient WhatsAppApi
+@inject TelephonyService TelephonySvc
+@inject AuthStateService Auth
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageTitle>WhatsApp Live Support Hub | Green Concrete CRM</PageTitle>
+
+<div class="whatsapp-hub-page">
+
+    <!-- ══════════════════════════════════════════════
+         TOP APP BAR & KPI SUMMARY
+         ══════════════════════════════════════════════ -->
+    <div class="hub-header-bar">
+        <!-- Center-Aligned Hub Identity -->
+        <div class="header-center-wrap">
+            <div class="title-center-row">
+                <div class="brand-avatar-mini">
+                    <MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Size="Size.Medium" Class="wa-icon-glow" />
+                </div>
+                <h1 class="main-title">WhatsApp Customer Support & Omni-Routing Hub</h1>
+                @if (_isServiceActive)
+                {
+                    <span class="status-pill status-pill-active" title="Live Customer Support Webhook & Chatbot Online">
+                        <span class="pulsing-dot-green"></span> Active
+                    </span>
+                }
+                else
+                {
+                    <span class="status-pill status-pill-inactive" title="Service Disconnected or Paused">
+                        <span class="dot-red"></span> Not Active
+                    </span>
+                }
+            </div>
+            <div class="meta-center-row">
+                <span class="meta-item"><MudIcon Icon="@Icons.Material.Filled.Phone" Size="Size.Small" /> Official Channel: <strong>+966 800 100 0162</strong></span>
+                <span class="meta-divider">•</span>
+                <span class="meta-item"><MudIcon Icon="@Icons.Material.Filled.HeadsetMic" Size="Size.Small" /> Agent: <strong>@AgentName</strong></span>
+            </div>
+        </div>
+
+        <!-- Right Side Quick Actions -->
+        <div class="header-actions-right">
+            <MudTooltip Text="@(_isAutoRefresh ? "Auto-refresh active (3s). Click to pause." : "Auto-refresh paused. Click to resume.")">
+                <MudButton Variant="Variant.Outlined"
+                           Color="@(_isAutoRefresh ? Color.Success : Color.Default)"
+                           StartIcon="@(_isAutoRefresh ? Icons.Material.Filled.Sync : Icons.Material.Filled.SyncDisabled)"
+                           Size="Size.Small"
+                           OnClick="ToggleAutoRefresh"
+                           Class="refresh-toggle-btn">
+                    @(_isAutoRefresh ? "3s Live Sync" : "Sync Paused")
+                </MudButton>
+            </MudTooltip>
+
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Refresh"
+                       Size="Size.Small"
+                       OnClick="() => LoadInquiriesAsync(false)">
+                Refresh
+            </MudButton>
+        </div>
+    </div>
+
+    <!-- ── KPI Department Ribbon ── -->
+    <div class="dept-kpi-ribbon">
+        <div class="kpi-card @(SelectedDepartment == "All" ? "kpi-card-active" : "")" @onclick='() => SetDepartmentFilter("All")'>
+            <div class="kpi-icon-wrap" style="background: rgba(37, 211, 102, 0.15); color: #25D366;">
+                <MudIcon Icon="@Icons.Material.Filled.Forum" Size="Size.Medium" />
+            </div>
+            <div class="kpi-content">
+                <span class="kpi-label">All Open Queues</span>
+                <span class="kpi-val">@_summary.TotalOpen</span>
+            </div>
+        </div>
+
+        <div class="kpi-card @(SelectedDepartment == "OrderBooking" ? "kpi-card-active" : "")" @onclick='() => SetDepartmentFilter("OrderBooking")'>
+            <div class="kpi-icon-wrap" style="background: rgba(59, 130, 246, 0.15); color: #3b82f6;">
+                <MudIcon Icon="@Icons.Material.Filled.Assignment" Size="Size.Medium" />
+            </div>
+            <div class="kpi-content">
+                <span class="kpi-label">Order Booking 📋</span>
+                <span class="kpi-val">@_summary.OrderBookingCount</span>
+            </div>
+        </div>
+
+        <div class="kpi-card @(SelectedDepartment == "OperationSupport" ? "kpi-card-active" : "")" @onclick='() => SetDepartmentFilter("OperationSupport")'>
+            <div class="kpi-icon-wrap" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b;">
+                <MudIcon Icon="@Icons.Material.Filled.PrecisionManufacturing" Size="Size.Medium" />
+            </div>
+            <div class="kpi-content">
+                <span class="kpi-label">Operation Support 🏗️</span>
+                <span class="kpi-val">@_summary.OperationSupportCount</span>
+            </div>
+        </div>
+
+        <div class="kpi-card @(SelectedDepartment == "Helpdesk" ? "kpi-card-active" : "")" @onclick='() => SetDepartmentFilter("Helpdesk")'>
+            <div class="kpi-icon-wrap" style="background: rgba(168, 85, 247, 0.15); color: #a855f7;">
+                <MudIcon Icon="@Icons.Material.Filled.SupportAgent" Size="Size.Medium" />
+            </div>
+            <div class="kpi-content">
+                <span class="kpi-label">Helpdesk ☎️</span>
+                <span class="kpi-val">@_summary.HelpdeskCount</span>
+            </div>
+        </div>
+
+        <div class="kpi-card @(SelectedDepartment == "GeneralInquiry" ? "kpi-card-active" : "")" @onclick='() => SetDepartmentFilter("GeneralInquiry")'>
+            <div class="kpi-icon-wrap" style="background: rgba(100, 116, 139, 0.15); color: #94a3b8;">
+                <MudIcon Icon="@Icons.Material.Filled.ChatBubbleOutline" Size="Size.Medium" />
+            </div>
+            <div class="kpi-content">
+                <span class="kpi-label">General Inquiries 💬</span>
+                <span class="kpi-val">@_summary.GeneralCount</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         MAIN 3-PANE WORKSPACE
+         ══════════════════════════════════════════════ -->
+    <div class="hub-main-workspace">
+
+        <!-- ──────────────────────────────────────────
+             PANE 1: INQUIRY QUEUE LIST (LEFT)
+             ────────────────────────────────────────── -->
+        <div class="pane-inquiry-queue">
+            <div class="queue-header">
+                <div class="queue-header-title">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <h3>Inquiry Queues</h3>
+                        <span class="queue-counter-badge">@_filteredInquiries.Count</span>
+                    </div>
+                    <div class="queue-header-actions">
+                        @if (TotalUnreadCount > 0)
+                        {
+                            <button class="unread-pill-btn @(_filterOnlyUnread ? "active" : "")" 
+                                    @onclick="ToggleOnlyUnreadFilter" 
+                                    title="@(_filterOnlyUnread ? "Show all inquiries" : "Filter to show only unread")">
+                                <span class="unread-dot"></span>
+                                <span>@TotalUnreadCount Unread</span>
+                            </button>
+                        }
+                        <button class="sound-alert-toggle @(_soundEnabled ? "sound-on" : "sound-off")" 
+                                @onclick="ToggleSound" 
+                                title="@(_soundEnabled ? "Notification sound enabled (Click to mute)" : "Notification sound muted (Click to unmute)")">
+                            <MudIcon Icon="@(_soundEnabled ? Icons.Material.Filled.NotificationsActive : Icons.Material.Filled.NotificationsOff)" Size="Size.Small" />
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Status Filter Pills -->
+                <div class="status-filter-group">
+                    <button class="status-btn @(SelectedStatus == "OpenQueue" ? "active" : "")" @onclick='() => SetStatusFilter("OpenQueue")'>
+                        Open Queue
+                    </button>
+                    <button class="status-btn @(SelectedStatus == "InProgress" ? "active" : "")" @onclick='() => SetStatusFilter("InProgress")'>
+                        In Progress
+                    </button>
+                    <button class="status-btn @(SelectedStatus == "Resolved" ? "active" : "")" @onclick='() => SetStatusFilter("Resolved")'>
+                        Resolved
+                    </button>
+                    <button class="status-btn @(SelectedStatus == "All" ? "active" : "")" @onclick='() => SetStatusFilter("All")'>
+                        All
+                    </button>
+                </div>
+
+                <!-- Search Input -->
+                <div class="search-box-wrap">
+                    <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Class="search-icon" />
+                    <input type="text"
+                           class="search-input"
+                           placeholder="Search phone, name, or text..."
+                           @bind="_searchQuery"
+                           @bind:event="oninput" />
+                    @if (!string.IsNullOrEmpty(_searchQuery))
+                    {
+                        <button class="search-clear-btn" @onclick="() => _searchQuery = string.Empty">✕</button>
+                    }
+                </div>
+            </div>
+
+            <!-- Inquiries Scrollable List -->
+            <div class="inquiry-list-scroll">
+                @if (_isLoadingInquiries && _inquiries.Count == 0)
+                {
+                    <div class="loading-state">
+                        <MudProgressCircular Color="Color.Success" Indeterminate="true" Size="Size.Medium" />
+                        <span>Synchronizing WhatsApp messages...</span>
+                    </div>
+                }
+                else if (_filteredInquiries.Count == 0)
+                {
+                    <div class="empty-inquiry-state">
+                        <MudIcon Icon="@Icons.Material.Outlined.Inbox" Size="Size.Large" Class="text-muted" />
+                        <p class="empty-title">No Inquiries Found</p>
+                        <p class="empty-subtitle">Waiting for incoming messages on +966 800 100 0162</p>
+                    </div>
+                }
+                else
+                {
+                    @foreach (var inq in _filteredInquiries)
+                    {
+                        var isSelected = _selectedInquiry?.TicketId == inq.TicketId;
+                        var isUnread = IsInquiryUnread(inq);
+                        <div class="inquiry-card @(isSelected ? "selected" : "") @(isUnread ? "is-unread" : "")" @onclick="() => SelectInquiry(inq)">
+                            <div class="card-avatar" style="@GetAvatarBackground(inq.Department)">
+                                @GetInitials(inq.CustomerName, inq.CustomerPhone)
+                            </div>
+                            <div class="card-body">
+                                <div class="card-row-top">
+                                    <span class="customer-name @(isUnread ? "unread-bold" : "")" title="@inq.CustomerName">@inq.CustomerName</span>
+                                    <span class="time-ago @(isUnread ? "time-unread" : "")">@FormatTime(inq.LastMessageTime)</span>
+                                </div>
+                                <div class="card-row-mid">
+                                    <span class="dept-pill dept-@inq.Department.ToLower()">@FormatDeptLabel(inq.Department)</span>
+                                    @if (isUnread)
+                                    {
+                                        <span class="unread-tag">UNREAD</span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(inq.CompanyName))
+                                    {
+                                        <span class="company-badge" title="Linked CRM Company">
+                                            <MudIcon Icon="@Icons.Material.Filled.Business" Size="Size.Small" /> @inq.CompanyName
+                                        </span>
+                                    }
+                                </div>
+                                <div class="card-snippet @(isUnread ? "unread-bold" : "")" title="@inq.LastMessageText">
+                                    @CleanSnippet(inq.LastMessageText)
+                                </div>
+                                <div class="card-row-bot">
+                                    <span class="phone-number">
+                                        <MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Size="Size.Small" style="color:#25D366; vertical-align:middle;" /> @inq.CustomerPhone
+                                    </span>
+                                    <div class="card-bot-right">
+                                        @if (isUnread)
+                                        {
+                                            <span class="unread-count-badge" title="Unread customer messages">
+                                                @(GetUnreadCount(inq))
+                                            </span>
+                                        }
+                                        @if (inq.Status == "OpenQueue")
+                                        {
+                                            <span class="status-tag tag-open">Waiting Agent</span>
+                                        }
+                                        else if (inq.Status == "InProgress")
+                                        {
+                                            <span class="status-tag tag-progress">@(inq.AssignedAgentName ?? "In Progress")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="status-tag tag-resolved">Resolved</span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+
+        <!-- ──────────────────────────────────────────
+             PANE 2: LIVE WHATSAPP CHAT STREAM (CENTER)
+             ────────────────────────────────────────── -->
+        <div class="pane-chat-dialogue">
+            @if (_selectedInquiry == null)
+            {
+                <div class="chat-placeholder">
+                    <div class="placeholder-icon-wrap">
+                        <MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Size="Size.Large" Class="placeholder-wa-icon" />
+                    </div>
+                    <h2>Green Concrete WhatsApp Live Support</h2>
+                    <p>Select any customer inquiry from the left queue to inspect the chat dialogue, claim the inquiry, and send real-time WhatsApp replies.</p>
+                    <div class="placeholder-instructions">
+                        <div class="inst-item">
+                            <span class="inst-icon">📋</span>
+                            <span><strong>Order Booking</strong> inquiries route instantly to sales coordinators</span>
+                        </div>
+                        <div class="inst-item">
+                            <span class="inst-icon">🏗️</span>
+                            <span><strong>Operation Support</strong> handles batching plant dispatch updates</span>
+                        </div>
+                        <div class="inst-item">
+                            <span class="inst-icon">☎️</span>
+                            <span><strong>Helpdesk</strong> resolves general inquiries and technical questions</span>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <!-- Chat Dialogue Header -->
+                <div class="chat-header">
+                    <div class="chat-header-user">
+                        <div class="user-avatar" style="@GetAvatarBackground(_selectedInquiry.Department)">
+                            @GetInitials(_selectedInquiry.CustomerName, _selectedInquiry.CustomerPhone)
+                        </div>
+                        <div class="user-meta">
+                            <div class="user-name-row">
+                                <span class="user-fullname">@_selectedInquiry.CustomerName</span>
+                                <span class="dept-pill dept-@_selectedInquiry.Department.ToLower()">@FormatDeptLabel(_selectedInquiry.Department)</span>
+                            </div>
+                            <div class="user-subline">
+                                <span class="user-phone">@_selectedInquiry.CustomerPhone</span>
+                                @if (!string.IsNullOrWhiteSpace(_selectedInquiry.CompanyName))
+                                {
+                                    <span class="dot-sep">•</span>
+                                    <span class="crm-company">@_selectedInquiry.CompanyName</span>
+                                }
+                                <span class="dot-sep">•</span>
+                                <span class="ticket-status-pill status-@_selectedInquiry.Status.ToLower()">@_selectedInquiry.Status</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="chat-header-actions">
+                        @if (_selectedInquiry.Status == "OpenQueue")
+                        {
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Warning"
+                                       StartIcon="@Icons.Material.Filled.PersonAdd"
+                                       Size="Size.Small"
+                                       OnClick="ClaimSelectedInquiryAsync">
+                                Claim Ticket
+                            </MudButton>
+                        }
+                        else if (_selectedInquiry.Status == "InProgress")
+                        {
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Success"
+                                       StartIcon="@Icons.Material.Filled.CheckCircle"
+                                       Size="Size.Small"
+                                       OnClick="ResolveSelectedInquiryAsync">
+                                Resolve
+                            </MudButton>
+                        }
+
+                        <MudTooltip Text="1-Click Direct Call via PBX (Daemon)">
+                            <MudIconButton Icon="@Icons.Material.Filled.PhoneForwarded"
+                                           Color="Color.Primary"
+                                           Size="Size.Small"
+                                           OnClick="TriggerCallAsync" />
+                        </MudTooltip>
+                    </div>
+                </div>
+
+                <!-- Chat Messages Dialogue Container -->
+                <div class="chat-messages-container" id="chatMessagesContainer">
+                    @if (_isLoadingChat)
+                    {
+                        <div class="loading-chat-state">
+                            <MudProgressCircular Color="Color.Success" Indeterminate="true" Size="Size.Small" />
+                            <span>Loading conversation stream...</span>
+                        </div>
+                    }
+                    else if (_chatHistory.Count == 0)
+                    {
+                        <div class="no-messages-state">
+                            <p>No messages recorded yet for this contact.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        @foreach (var msg in _chatHistory)
+                        {
+                            var isOutgoing = string.Equals(msg.Direction, "outgoing", StringComparison.OrdinalIgnoreCase);
+                            <div class="message-row @(isOutgoing ? "row-outgoing" : "row-incoming")">
+                                <div class="message-bubble @(isOutgoing ? "bubble-outgoing" : "bubble-incoming")">
+                                    @if (!isOutgoing)
+                                    {
+                                        <div class="bubble-sender">@_selectedInquiry.CustomerName</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="bubble-sender bubble-sender-bot">
+                                            @if (IsAutomatedBotMessage(msg.Body))
+                                            {
+                                                <span style="font-size:12px; margin-right:4px;">🤖</span>
+                                                <span>Green Concrete (Khadra AI)</span>
+                                            }
+                                            else
+                                            {
+                                                <span style="font-size:12px; margin-right:4px;">💼</span>
+                                                <span>Live Support Agent</span>
+                                            }
+                                        </div>
+                                    }
+                                    
+                                    @if (msg.MessageType == "audio" || (msg.Body != null && msg.Body.Contains("[Audio message]")))
+                                    {
+                                        <div class="vn-player @(isOutgoing ? "vn-outgoing" : "vn-incoming")">
+                                            <button class="vn-play-btn" type="button" @onclick="() => TogglePlayAudio(msg.Id)" title="Play Voice Note">
+                                                @if (_playingAudioId == msg.Id)
+                                                {
+                                                    <MudIcon Icon="@Icons.Material.Filled.Pause" Size="Size.Small" />
+                                                }
+                                                else
+                                                {
+                                                    <MudIcon Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" />
+                                                }
+                                            </button>
+                                            <div class="vn-body">
+                                                <div class="vn-bars">
+                                                    <span class="vn-bar" style="height:40%;"></span>
+                                                    <span class="vn-bar" style="height:75%;"></span>
+                                                    <span class="vn-bar" style="height:100%;"></span>
+                                                    <span class="vn-bar" style="height:55%;"></span>
+                                                    <span class="vn-bar" style="height:85%;"></span>
+                                                    <span class="vn-bar" style="height:60%;"></span>
+                                                    <span class="vn-bar" style="height:90%;"></span>
+                                                    <span class="vn-bar" style="height:45%;"></span>
+                                                    <span class="vn-bar" style="height:70%;"></span>
+                                                    <span class="vn-bar" style="height:80%;"></span>
+                                                    <span class="vn-bar" style="height:50%;"></span>
+                                                    <span class="vn-bar" style="height:65%;"></span>
+                                                </div>
+                                                <div class="vn-meta">
+                                                    <span class="vn-time">Voice Note • 0:12</span>
+                                                </div>
+                                            </div>
+                                            <div class="vn-mic-badge">
+                                                <MudIcon Icon="@Icons.Material.Filled.Mic" Size="Size.Small" style="color:#25D366;" />
+                                            </div>
+                                            <audio id="audio_@msg.Id" src="http://localhost:5100/api/whatsapp/media/@msg.Id" preload="none"></audio>
+                                        </div>
+                                    }
+                                    else if (msg.MessageType == "image" || (msg.Body != null && msg.Body.StartsWith("[Image]")))
+                                    {
+                                        <div class="wa-image-card">
+                                            <div class="wa-image-thumb-wrap" @onclick='() => OpenImagePreview($"http://localhost:5100/api/whatsapp/media/{msg.Id}", CleanMediaCaption(msg.Body, "[Image]"))'>
+                                                <img class="wa-image-thumb" 
+                                                     src="http://localhost:5100/api/whatsapp/media/@msg.Id" 
+                                                     alt="WhatsApp Attachment"
+                                                     loading="lazy" />
+                                                <div class="wa-image-zoom-overlay">
+                                                    <MudIcon Icon="@Icons.Material.Filled.ZoomIn" Size="Size.Small" />
+                                                    <span>View Photo</span>
+                                                </div>
+                                            </div>
+                                            @if (!string.IsNullOrWhiteSpace(CleanMediaCaption(msg.Body, "[Image]")))
+                                            {
+                                                <div class="wa-image-caption">
+                                                    @CleanMediaCaption(msg.Body, "[Image]")
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                    else if (msg.MessageType == "document" || (msg.Body != null && msg.Body.StartsWith("[Document]")))
+                                    {
+                                        <a href="http://localhost:5100/api/whatsapp/media/@msg.Id" target="_blank" class="media-bubble-card media-card-document" style="text-decoration:none;">
+                                            <MudIcon Icon="@Icons.Material.Filled.PictureAsPdf" Size="Size.Medium" style="color: #ef4444;" />
+                                            <div class="media-card-text">
+                                                <span class="media-title">PDF Document</span>
+                                                <span class="media-body-clean">@CleanMediaCaption(msg.Body, "[Document]")</span>
+                                            </div>
+                                            <MudIcon Icon="@Icons.Material.Filled.Download" Size="Size.Small" style="color:var(--text-3);margin-left:auto;" />
+                                        </a>
+                                    }
+                                    else if (msg.Body != null && msg.Body.Contains("[Interactive: Language Selection]"))
+                                    {
+                                        <div class="interactive-flow-card">
+                                            <div class="flow-card-head">
+                                                <MudIcon Icon="@Icons.Material.Filled.SmartToy" Size="Size.Small" style="color:#10b981;" />
+                                                <span>Green Concrete Assistant</span>
+                                            </div>
+                                            <div class="flow-card-body">
+                                                <div class="flow-prompt-en">Welcome to Green Concrete Support Hub! Please choose your preferred language:</div>
+                                                <div class="flow-prompt-ar" dir="rtl">مرحباً بكم في شركة الخرسانة الخضراء! يرجى اختيار اللغة المفضلة:</div>
+                                                <div class="flow-pills-row">
+                                                    <span class="flow-pill">🇬🇧 English</span>
+                                                    <span class="flow-pill">🇸🇦 العربية</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                    else if (msg.Body != null && msg.Body.Contains("[Interactive: 3D Khadra AI Assistant Welcome Card]"))
+                                    {
+                                        <div class="interactive-flow-card">
+                                            <div class="flow-card-head">
+                                                <MudIcon Icon="@Icons.Material.Filled.SmartToy" Size="Size.Small" style="color:#10b981;" />
+                                                <span>3D Khadra AI Assistant</span>
+                                            </div>
+                                            <div class="flow-card-body">
+                                                <div class="flow-prompt-en">Welcome to 3D Khadra AI Assistant. How can we serve your concrete requirements today?</div>
+                                                <div class="flow-options-grid">
+                                                    <span class="flow-pill">📋 Order Booking</span>
+                                                    <span class="flow-pill">🏗️ Operation Support</span>
+                                                    <span class="flow-pill">☎️ Helpdesk</span>
+                                                    <span class="flow-pill">💬 General Inquiry</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                    else if (msg.Body != null && (msg.Body.Contains("[Interactive: Service List") || msg.Body.Contains("[Interactive]")))
+                                    {
+                                        <div class="interactive-flow-card">
+                                            <div class="flow-card-head">
+                                                <MudIcon Icon="@Icons.Material.Filled.ListAlt" Size="Size.Small" style="color:#2563eb;" />
+                                                <span>Department Service Menu</span>
+                                            </div>
+                                            <div class="flow-card-body">
+                                                <div class="flow-prompt-en">Please select a service department to route your inquiry:</div>
+                                                <div class="flow-options-grid">
+                                                    <span class="flow-pill">📋 Concrete Booking</span>
+                                                    <span class="flow-pill">🏗️ Batching Plant Dispatch</span>
+                                                    <span class="flow-pill">☎️ Technical Support</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                    else if (msg.Body != null && msg.Body.Contains("[Interactive Exit Message]"))
+                                    {
+                                        <div class="interactive-flow-card flow-card-success">
+                                            <div class="flow-card-head">
+                                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" style="color:#10b981;" />
+                                                <span>Inquiry Routed to Live Support Team</span>
+                                            </div>
+                                            <div class="flow-card-body">
+                                                <div class="flow-prompt-en">Thank you for reaching out to Green Concrete. Your request has been transferred to our live customer care desk. A specialist has been assigned and will assist you.</div>
+                                            </div>
+                                        </div>
+                                    }
+                                    else if (msg.Body != null && (msg.Body.StartsWith("[List Reply]") || msg.Body.StartsWith("[Button Reply]") || msg.Body.StartsWith("[Button]")))
+                                    {
+                                        <div class="user-selection-card">
+                                            <div class="selection-pill">
+                                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" style="color:#10b981;" />
+                                                <span class="selection-lbl">Customer Selected:</span>
+                                                <strong class="selection-val">@CleanSelectionText(msg.Body)</strong>
+                                            </div>
+                                        </div>
+                                    }
+                                    else if (msg.Body != null && (msg.Body.Contains("[Options:") || msg.Body.Contains("[Menu:")))
+                                    {
+                                        var prompt = ExtractPrompt(msg.Body);
+                                        var options = ExtractOptions(msg.Body);
+                                        var menuLabel = ExtractMenuLabel(msg.Body);
+
+                                        @if (msg.Body.Contains("👋 Welcome to Green Concrete") || msg.Body.Contains("مرحباً بكم في شركة جرين"))
+                                        {
+                                            <div class="bot-welcome-banner">
+                                                <img src="https://erp.greenconcrete.sa:8010/ChatbotWhatsappApi/images/khadra_welcome_hd.png" 
+                                                     alt="Khadra AI Welcome" 
+                                                     loading="lazy" />
+                                            </div>
+                                        }
+
+                                        <div class="bubble-text">
+                                            @FormatMessageText(prompt)
+                                        </div>
+
+                                        @if (options.Count > 0)
+                                        {
+                                            <div class="flow-pills-row" style="margin-top:6px; display:flex; flex-wrap:wrap; gap:5px;">
+                                                @foreach (var opt in options)
+                                                {
+                                                    <span class="flow-pill" style="display:inline-flex; align-items:center; gap:4px; font-weight:600; cursor:default;">
+                                                        <MudIcon Icon="@Icons.Material.Filled.TouchApp" Size="Size.Small" style="font-size:13px; color:#10b981;" />
+                                                        @opt
+                                                    </span>
+                                                }
+                                            </div>
+                                        }
+
+                                        @if (!string.IsNullOrEmpty(menuLabel))
+                                        {
+                                            <div class="flow-pills-row" style="margin-top:6px;">
+                                                <span class="flow-pill" style="display:inline-flex; align-items:center; gap:4px; border-color:#2563eb; color:#1d4ed8; background:rgba(37,99,235,0.06); font-weight:600;">
+                                                    <MudIcon Icon="@Icons.Material.Filled.ListAlt" Size="Size.Small" style="font-size:13px; color:#2563eb;" />
+                                                    @menuLabel
+                                                </span>
+                                            </div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        @if (msg.Body != null && (msg.Body.Contains("👋 Welcome to Green Concrete") || msg.Body.Contains("مرحباً بكم في شركة جرين")))
+                                        {
+                                            <div class="bot-welcome-banner">
+                                                <img src="https://erp.greenconcrete.sa:8010/ChatbotWhatsappApi/images/khadra_welcome_hd.png" 
+                                                     alt="Khadra AI Welcome" 
+                                                     loading="lazy" />
+                                            </div>
+                                        }
+                                        <div class="bubble-text">
+                                            @FormatMessageText(msg.Body)
+                                        </div>
+                                    }
+
+                                    <div class="bubble-meta">
+                                        <span class="bubble-time">@msg.Timestamp.ToString("HH:mm")</span>
+                                        @if (isOutgoing)
+                                        {
+                                            <span class="check-marks">✓✓</span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+
+                <!-- Quick Reply Template Chips -->
+                <div class="quick-templates-bar">
+                    <span class="templates-label">Templates:</span>
+                    <button class="template-chip" @onclick='() => SetReplyTemplate("👋 Hello! Green Concrete Customer Support team is here to assist you. How can we help today?")'>
+                        👋 Greeting
+                    </button>
+                    <button class="template-chip" @onclick='() => SetReplyTemplate("📋 Regarding your concrete order booking: our sales engineer has received your request and is reviewing mix designs.")'>
+                        📋 Order Booking
+                    </button>
+                    <button class="template-chip" @onclick='() => SetReplyTemplate("🏗️ Our operation batching plant has confirmed your site dispatch schedule. Trucks are being arranged.")'>
+                        🏗️ Operations
+                    </button>
+                    <button class="template-chip" @onclick='() => SetReplyTemplate("☎️ Thank you for contacting Helpdesk. Could you kindly share your site location or project reference?")'>
+                        ☎️ Helpdesk
+                    </button>
+                    <button class="template-chip" @onclick='() => SetReplyTemplate("✅ Your inquiry has been resolved successfully. Feel free to message us anytime. Have a great day!")'>
+                        ✅ Resolution
+                    </button>
+                </div>
+
+                <!-- Attachment Preview Bar (if file selected) -->
+                @if (_attachedFileBytes != null)
+                {
+                    <div class="attachment-preview-bar">
+                        <div class="attachment-info">
+                            @if (_attachedIsImage && !string.IsNullOrEmpty(_attachedPreviewUrl))
+                            {
+                                <div class="attachment-thumb-wrap" @onclick='() => OpenImagePreview(_attachedPreviewUrl, _attachedFileName ?? "Image Preview")' title="Click to view full photo">
+                                    <img src="@_attachedPreviewUrl" class="attachment-preview-thumb" alt="Preview" />
+                                    <span class="attachment-zoom-hint"><MudIcon Icon="@Icons.Material.Filled.ZoomIn" Size="Size.Small" /></span>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="attachment-doc-badge">
+                                    <MudIcon Icon="@Icons.Material.Filled.PictureAsPdf" Size="Size.Medium" style="color: #ef4444;" />
+                                    <span class="attachment-badge-text">PDF</span>
+                                </div>
+                            }
+                            <div class="attachment-details-col">
+                                <span class="attachment-filename">@_attachedFileName</span>
+                                <span class="attachment-filesize">@_attachedFileSizeText • @(_attachedIsImage ? "IMAGE" : "DOCUMENT") • Ready to send</span>
+                            </div>
+                        </div>
+                        <button class="attachment-remove-btn" @onclick="ClearAttachment" title="Remove attachment" disabled="@_isSendingReply">
+                            <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                        </button>
+                    </div>
+                }
+
+                @if (!string.IsNullOrEmpty(_attachmentWarning))
+                {
+                    <div class="attachment-warning-alert" style="display:flex; align-items:center; gap:8px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); border-radius:8px; padding:8px 12px; margin:0 14px 8px; color:#dc2626; font-size:0.82rem; font-weight:600;">
+                        <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Small" />
+                        <span style="flex:1;">@_attachmentWarning</span>
+                        <button style="background:none; border:none; color:inherit; font-size:16px; cursor:pointer; line-height:1; padding:0 4px;" @onclick="() => _attachmentWarning = null" title="Dismiss">×</button>
+                    </div>
+                }
+
+                <!-- Message Reply Composer -->
+                <div class="chat-composer">
+                    <!-- Paperclip Attachment Button with Hidden InputFile -->
+                    <div class="attachment-btn-wrap">
+                        <label for="waAttachmentInput" class="attachment-btn" title="Attach PDF Document or Image">
+                            <MudIcon Icon="@Icons.Material.Filled.AttachFile" Size="Size.Medium" />
+                        </label>
+                        <InputFile id="waAttachmentInput"
+                                   OnChange="HandleAttachmentSelected"
+                                   accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xlsx"
+                                   style="display:none;" />
+                    </div>
+
+                    <div class="composer-input-wrap">
+                        <textarea class="composer-textarea"
+                                  rows="2"
+                                  placeholder="Type your WhatsApp reply or attach PDF/Images... (Press Enter to send, Shift+Enter for newline)"
+                                  @bind="_replyMessageText"
+                                  @bind:event="oninput"
+                                  @onkeydown="HandleKeyDown"></textarea>
+                    </div>
+
+                    <button class="composer-send-btn"
+                            disabled="@((string.IsNullOrWhiteSpace(_replyMessageText) && _attachedFileBytes == null) || _isSendingReply)"
+                            @onclick="SendReplyAsync"
+                            title="Send reply via official WhatsApp Cloud API">
+                        @if (_isSendingReply)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="send-spinner" />
+                        }
+                        else
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.Send" Size="Size.Medium" />
+                        }
+                    </button>
+                </div>
+            }
+        </div>
+
+        <!-- ──────────────────────────────────────────
+             PANE 3: CUSTOMER 360 & QUICK ACTIONS (RIGHT)
+             ────────────────────────────────────────── -->
+        <div class="pane-customer-context">
+            @if (_selectedInquiry == null)
+            {
+                <div class="context-placeholder">
+                    <MudIcon Icon="@Icons.Material.Filled.ContactPhone" Size="Size.Large" Class="text-muted" />
+                    <p>Select an inquiry to view customer profile, CRM linkage, and 1-click telephony dispatch.</p>
+                </div>
+            }
+            else
+            {
+                <div class="context-content">
+                    <!-- Profile Card -->
+                    <div class="profile-card">
+                        <div class="profile-avatar" style="@GetAvatarBackground(_selectedInquiry.Department)">
+                            @GetInitials(_selectedInquiry.CustomerName, _selectedInquiry.CustomerPhone)
+                        </div>
+                        <h4 class="profile-name">@_selectedInquiry.CustomerName</h4>
+                        <span class="profile-phone">
+                            <MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Size="Size.Small" style="color:#25D366;" /> @_selectedInquiry.CustomerPhone
+                        </span>
+                        @if (!string.IsNullOrWhiteSpace(_selectedInquiry.CompanyName))
+                        {
+                            <div class="profile-company-pill">
+                                <MudIcon Icon="@Icons.Material.Filled.Business" Size="Size.Small" /> @_selectedInquiry.CompanyName
+                            </div>
+                        }
+                    </div>
+
+                    <!-- 1-Click Omnichannel Actions -->
+                    <div class="quick-actions-box">
+                        <span class="box-title">Omnichannel Actions</span>
+                        
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.PhoneCallback"
+                                   FullWidth="true"
+                                   Class="mb-2"
+                                   OnClick="TriggerCallAsync">
+                            Instant PBX Call
+                        </MudButton>
+
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Info"
+                                   StartIcon="@Icons.Material.Filled.RequestQuote"
+                                   FullWidth="true"
+                                   Class="mb-2"
+                                   OnClick="NavigateToQuotation">
+                            Create Quotation
+                        </MudButton>
+
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Default"
+                                   StartIcon="@Icons.Material.Filled.PersonSearch"
+                                   FullWidth="true"
+                                   OnClick="NavigateToLeads">
+                            Search in Leads
+                        </MudButton>
+                    </div>
+
+                    <!-- Inquiry Metadata -->
+                    <div class="metadata-box">
+                        <span class="box-title">Inquiry Details</span>
+                        
+                        <div class="meta-row-item">
+                            <span class="meta-lbl">Ticket ID</span>
+                            <span class="meta-v">#TKT-@_selectedInquiry.TicketId</span>
+                        </div>
+                        <div class="meta-row-item">
+                            <span class="meta-lbl">WhatsApp Contact ID</span>
+                            <span class="meta-v">@_selectedInquiry.WhatsAppContactId</span>
+                        </div>
+                        <div class="meta-row-item">
+                            <span class="meta-lbl">Department</span>
+                            <span class="meta-v">
+                                <span class="dept-pill dept-@_selectedInquiry.Department.ToLower()">@FormatDeptLabel(_selectedInquiry.Department)</span>
+                            </span>
+                        </div>
+                        <div class="meta-row-item">
+                            <span class="meta-lbl">Assigned Agent</span>
+                            <span class="meta-v">@(_selectedInquiry.AssignedAgentName ?? "Unassigned")</span>
+                        </div>
+                        <div class="meta-row-item">
+                            <span class="meta-lbl">Current Status</span>
+                            <span class="meta-v">@_selectedInquiry.Status</span>
+                        </div>
+                        <div class="meta-row-item">
+                            <span class="meta-lbl">Last Message</span>
+                            <span class="meta-v">@_selectedInquiry.LastMessageTime.ToString("yyyy-MM-dd HH:mm")</span>
+                        </div>
+                    </div>
+
+                    <!-- Official Bot Guidance -->
+                    <div class="bot-info-box">
+                        <div class="bot-info-header">
+                            <MudIcon Icon="@Icons.Material.Filled.SmartToy" Size="Size.Small" style="color: #10b981;" />
+                            <strong>3D Khadra AI Bot</strong>
+                        </div>
+                        <p class="bot-desc">
+                            Automated chatbot continues operating without disruption. When customers choose an inquiry option, tickets automatically synchronize to this support screen.
+                        </p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(_previewImageUrl))
+{
+    <div class="image-lightbox-overlay" @onclick="CloseImagePreview">
+        <div class="image-lightbox-card" @onclick:stopPropagation="true">
+            <button class="lightbox-close-btn" type="button" @onclick="CloseImagePreview" title="Close Preview">
+                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+            </button>
+            <img class="lightbox-image" src="@_previewImageUrl" alt="WhatsApp Photo Preview" />
+            @if (!string.IsNullOrWhiteSpace(_previewImageCaption))
+            {
+                <div class="lightbox-caption">
+                    @_previewImageCaption
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<style>
+/* ══════════════════════════════════════════════════════════════════
+   AION ERP WHATSAPP SUPPORT HUB - THEME-ADAPTIVE GLASSMORPHIC STYLING
+   ══════════════════════════════════════════════════════════════════ */
+.whatsapp-hub-page {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - var(--header-h, 64px) - 16px);
+    max-height: calc(100vh - var(--header-h, 64px) - 16px);
+    overflow: hidden;
+    padding: 0;
+    gap: 8px;
+    box-sizing: border-box;
+}
+
+/* ── Top App Bar (Centered) ── */
+.hub-header-bar {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: var(--bg-card-solid, rgba(255, 255, 255, 0.94));
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border-1, rgba(255, 255, 255, 0.7));
+    border-radius: 12px;
+    padding: 8px 18px;
+    box-shadow: var(--shadow-card, 0 4px 20px rgba(0, 0, 0, 0.05));
+    min-height: 52px;
+    flex-shrink: 0;
+}
+
+.header-center-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 2px;
+}
+
+.title-center-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+
+.brand-avatar-mini {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, rgba(37, 211, 102, 0.15), rgba(16, 185, 129, 0.25));
+    border: 1px solid rgba(37, 211, 102, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #10b981;
+}
+
+.wa-icon-glow {
+    filter: drop-shadow(0 0 6px rgba(37, 211, 102, 0.4));
+}
+
+.main-title {
+    font-size: 1.12rem;
+    font-weight: 700;
+    margin: 0;
+    color: var(--text-1, #0f172a);
+    letter-spacing: -0.01em;
+    outline: none !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+.main-title:focus,
+.main-title:focus-visible {
+    outline: none !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-size: 0.70rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.status-pill-active {
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #059669;
+}
+
+.status-pill-inactive {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    color: #dc2626;
+}
+
+.pulsing-dot-green {
+    width: 7px;
+    height: 7px;
+    background: #10b981;
+    border-radius: 50%;
+    box-shadow: 0 0 8px #10b981;
+    animation: wa-pulse 1.8s infinite;
+}
+
+.dot-red {
+    width: 7px;
+    height: 7px;
+    background: #ef4444;
+    border-radius: 50%;
+    box-shadow: 0 0 8px #ef4444;
+}
+
+@@keyframes wa-pulse {
+    0% { transform: scale(0.9); opacity: 0.7; }
+    50% { transform: scale(1.3); opacity: 1; }
+    100% { transform: scale(0.9); opacity: 0.7; }
+}
+
+.meta-center-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 0.74rem;
+    color: var(--text-3, #64748b);
+}
+
+.meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.meta-divider {
+    opacity: 0.4;
+}
+
+.header-actions-right {
+    position: absolute;
+    right: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* ── KPI Department Ribbon ── */
+.dept-kpi-ribbon {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+}
+
+.kpi-card {
+    background: var(--bg-card, rgba(255, 255, 255, 0.75));
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border-1, rgba(255, 255, 255, 0.6));
+    border-radius: 12px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    transition: all 0.2s ease-in-out;
+}
+
+.kpi-card:hover {
+    background: var(--bg-card-solid, #ffffff);
+    border-color: rgba(16, 185, 129, 0.4);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+}
+
+.kpi-card-active {
+    border-color: #10b981 !important;
+    background: rgba(236, 253, 245, 0.9) !important;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.15) !important;
+}
+
+.kpi-icon-wrap {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.kpi-content {
+    display: flex;
+    flex-direction: column;
+}
+
+.kpi-label {
+    font-size: 0.72rem;
+    color: var(--text-3, #64748b);
+    font-weight: 600;
+}
+
+.kpi-val {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: var(--text-1, #0f172a);
+}
+
+/* ── 3-Pane Layout ── */
+.hub-main-workspace {
+    display: grid;
+    grid-template-columns: 330px 1fr 310px;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+}
+
+/* ── PANE 1: LEFT QUEUE ── */
+.pane-inquiry-queue {
+    background: var(--bg-card-solid, rgba(255, 255, 255, 0.88));
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border-1, rgba(255, 255, 255, 0.6));
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    box-shadow: var(--shadow-card, 0 4px 20px rgba(0, 0, 0, 0.05));
+}
+
+.queue-header {
+    padding: 12px 14px 10px 14px;
+    border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: rgba(248, 250, 252, 0.6);
+}
+
+.queue-header-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.queue-header-title h3 {
+    margin: 0;
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--text-1, #0f172a);
+}
+
+.queue-counter-badge {
+    background: rgba(16, 185, 129, 0.15);
+    color: #059669;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.status-filter-group {
+    display: flex;
+    background: rgba(241, 245, 249, 0.9);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+}
+
+.status-btn {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text-3, #64748b);
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 5px 2px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.status-btn.active {
+    background: #ffffff;
+    color: var(--text-1, #0f172a);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    font-weight: 700;
+}
+
+.search-box-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.search-icon {
+    position: absolute;
+    left: 10px;
+    color: var(--text-3, #94a3b8);
+}
+
+.search-input {
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid rgba(203, 213, 225, 0.8);
+    border-radius: 8px;
+    padding: 6px 28px 6px 30px;
+    font-size: 0.78rem;
+    color: var(--text-1, #0f172a);
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.search-input:focus {
+    border-color: #10b981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}
+
+.search-clear-btn {
+    position: absolute;
+    right: 8px;
+    background: none;
+    border: none;
+    color: var(--text-3, #94a3b8);
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.inquiry-list-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* ── Unread State & Header Enhancements ── */
+.queue-header-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.queue-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.unread-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    background: #ecfdf5;
+    border: 1px solid #10b981;
+    border-radius: 12px;
+    color: #065f46;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.unread-pill-btn:hover, .unread-pill-btn.active {
+    background: #10b981;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);
+}
+
+.unread-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    display: inline-block;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.4);
+    animation: unreadPulse 1.8s infinite ease-in-out;
+}
+
+.unread-pill-btn.active .unread-dot {
+    background: #ffffff;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4);
+}
+
+.sound-alert-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    background: #ffffff;
+    color: #64748b;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.sound-alert-toggle.sound-on {
+    color: #10b981;
+    border-color: rgba(16, 185, 129, 0.3);
+    background: rgba(16, 185, 129, 0.08);
+}
+
+.sound-alert-toggle.sound-off {
+    color: #94a3b8;
+    background: #f8fafc;
+}
+
+/* ── Dynamic Card Unread Highlighting ── */
+.inquiry-card.is-unread {
+    background: #f0fdf4 !important;
+    border-color: rgba(16, 185, 129, 0.5) !important;
+    border-left: 4px solid #10b981 !important;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.12);
+}
+
+.inquiry-card.is-unread:hover {
+    background: #e6fcf1 !important;
+    border-color: #10b981 !important;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+}
+
+.inquiry-card.is-unread.selected {
+    background: #ecfdf5 !important;
+    border-color: #10b981 !important;
+    border-left: 4px solid #047857 !important;
+}
+
+.unread-bold {
+    font-weight: 700 !important;
+    color: #0f172a !important;
+}
+
+.time-unread {
+    color: #059669 !important;
+    font-weight: 700 !important;
+}
+
+.unread-tag {
+    font-size: 0.58rem;
+    font-weight: 800;
+    background: #10b981;
+    color: #ffffff;
+    padding: 1px 5px;
+    border-radius: 3px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+}
+
+.card-bot-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+
+.unread-count-badge {
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 10px;
+    background: #10b981;
+    color: #ffffff;
+    font-size: 0.68rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 5px rgba(16, 185, 129, 0.35);
+}
+
+@@keyframes unreadPulse {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
+    }
+    50% {
+        transform: scale(1.08);
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0);
+    }
+}
+
+[data-theme="dark"] .unread-pill-btn {
+    background: rgba(16, 185, 129, 0.15);
+    border-color: rgba(16, 185, 129, 0.4);
+    color: #a7f3d0;
+}
+
+[data-theme="dark"] .sound-alert-toggle {
+    background: #1e293b;
+    border-color: #334155;
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .sound-alert-toggle.sound-on {
+    color: #34d399;
+    border-color: rgba(52, 211, 153, 0.4);
+    background: rgba(52, 211, 153, 0.12);
+}
+
+[data-theme="dark"] .inquiry-card.is-unread {
+    background: rgba(16, 185, 129, 0.12) !important;
+    border-color: rgba(16, 185, 129, 0.35) !important;
+    border-left: 4px solid #10b981 !important;
+}
+
+[data-theme="dark"] .inquiry-card.is-unread.selected {
+    background: rgba(16, 185, 129, 0.22) !important;
+    border-color: #10b981 !important;
+}
+
+[data-theme="dark"] .unread-bold {
+    color: #f8fafc !important;
+}
+
+.inquiry-card {
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.inquiry-card:hover {
+    background: #ffffff;
+    border-color: rgba(16, 185, 129, 0.4);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.inquiry-card.selected {
+    background: rgba(236, 253, 245, 0.9);
+    border-color: #10b981;
+    box-shadow: 0 2px 10px rgba(16, 185, 129, 0.15);
+}
+
+.card-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #fff;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+
+.card-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.card-row-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+
+.customer-name {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-1, #0f172a);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.time-ago {
+    font-size: 0.68rem;
+    color: var(--text-3, #94a3b8);
+    flex-shrink: 0;
+}
+
+.card-row-mid {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.company-badge {
+    font-size: 0.68rem;
+    color: #2563eb;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+}
+
+.card-snippet {
+    font-size: 0.74rem;
+    color: var(--text-3, #475569);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.25;
+}
+
+.card-row-bot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 2px;
+}
+
+.phone-number {
+    font-size: 0.7rem;
+    color: var(--text-2, #334155);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-weight: 600;
+}
+
+.status-tag {
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+}
+
+.tag-open {
+    background: rgba(239, 68, 68, 0.12);
+    color: #dc2626;
+    border: 1px solid rgba(239, 68, 68, 0.25);
+}
+
+.tag-progress {
+    background: rgba(245, 158, 11, 0.12);
+    color: #d97706;
+    border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.tag-resolved {
+    background: rgba(34, 197, 94, 0.12);
+    color: #16a34a;
+    border: 1px solid rgba(34, 197, 94, 0.25);
+}
+
+/* ── Department Badges ── */
+.dept-pill {
+    font-size: 0.64rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.dept-orderbooking {
+    background: rgba(59, 130, 246, 0.12);
+    color: #1d4ed8;
+    border: 1px solid rgba(59, 130, 246, 0.25);
+}
+
+.dept-operationsupport {
+    background: rgba(245, 158, 11, 0.12);
+    color: #b45309;
+    border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.dept-helpdesk {
+    background: rgba(168, 85, 247, 0.12);
+    color: #7e22ce;
+    border: 1px solid rgba(168, 85, 247, 0.25);
+}
+
+.dept-generalinquiry {
+    background: rgba(148, 163, 184, 0.15);
+    color: #475569;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+/* ── PANE 2: CENTER LIVE CHAT ── */
+.pane-chat-dialogue {
+    background: var(--bg-card-solid, rgba(255, 255, 255, 0.9));
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border-1, rgba(255, 255, 255, 0.6));
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    box-shadow: var(--shadow-card, 0 4px 20px rgba(0, 0, 0, 0.05));
+}
+
+.chat-placeholder {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    text-align: center;
+    color: var(--text-3, #64748b);
+}
+
+.placeholder-icon-wrap {
+    width: 72px;
+    height: 72px;
+    border-radius: 20px;
+    background: rgba(16, 185, 129, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.placeholder-wa-icon {
+    font-size: 2.6rem !important;
+    color: #10b981;
+}
+
+.chat-placeholder h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--text-1, #0f172a);
+    margin: 0 0 8px 0;
+}
+
+.chat-placeholder p {
+    font-size: 0.88rem;
+    max-width: 480px;
+    margin: 0 0 24px 0;
+    line-height: 1.5;
+}
+
+.placeholder-instructions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+    background: rgba(248, 250, 252, 0.8);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    border-radius: 10px;
+    padding: 14px 18px;
+    max-width: 460px;
+}
+
+.inst-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.82rem;
+    color: var(--text-2, #334155);
+}
+
+.inst-icon {
+    font-size: 1.1rem;
+}
+
+/* Chat Header */
+.chat-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(248, 250, 252, 0.85);
+}
+
+.chat-header-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.user-avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #fff;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+
+.user-name-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.user-fullname {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--text-1, #0f172a);
+}
+
+.user-subline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    color: var(--text-3, #64748b);
+    margin-top: 2px;
+}
+
+.dot-sep {
+    opacity: 0.4;
+}
+
+.crm-company {
+    color: #2563eb;
+    font-weight: 600;
+}
+
+.ticket-status-pill {
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+}
+
+.status-openqueue {
+    background: rgba(239, 68, 68, 0.12);
+    color: #dc2626;
+}
+
+.status-inprogress {
+    background: rgba(245, 158, 11, 0.12);
+    color: #d97706;
+}
+
+.status-resolved {
+    background: rgba(34, 197, 94, 0.12);
+    color: #16a34a;
+}
+
+.chat-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Chat Messages Stream — Authentic WhatsApp Aesthetic */
+.chat-messages-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #efeae2;
+    background-image: radial-gradient(rgba(0,0,0,0.03) 1px, transparent 0);
+    background-size: 24px 24px;
+}
+
+.message-row {
+    display: flex;
+    width: 100%;
+}
+
+.row-incoming {
+    justify-content: flex-start;
+}
+
+.row-outgoing {
+    justify-content: flex-end;
+}
+
+.message-bubble {
+    max-width: 68%;
+    padding: 8px 12px 6px 12px;
+    border-radius: 10px;
+    position: relative;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.12);
+    word-break: break-word;
+}
+
+.bubble-incoming {
+    background: #ffffff;
+    color: #111b21;
+    border-bottom-left-radius: 2px;
+    border: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.bubble-outgoing {
+    background: #d9fdd3;
+    color: #111b21;
+    border-bottom-right-radius: 2px;
+    border: 1px solid rgba(37, 211, 102, 0.25);
+}
+
+.bubble-sender {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #0284c7;
+    margin-bottom: 2px;
+}
+
+.bubble-sender-bot {
+    color: #059669;
+    font-size: 0.72rem;
+    font-weight: 700;
+    margin-bottom: 2px;
+    display: inline-flex;
+    align-items: center;
+}
+
+[data-theme="dark"] .bubble-sender-bot {
+    color: #34d399;
+}
+
+.bot-welcome-banner {
+    margin-bottom: 8px;
+    border-radius: 8px;
+    overflow: hidden;
+    max-height: 180px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    background: #064e3b;
+}
+
+.bot-welcome-banner img {
+    width: 100%;
+    height: auto;
+    display: block;
+    object-fit: cover;
+}
+
+.interactive-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(2, 132, 199, 0.08);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    color: #0284c7;
+    margin-bottom: 4px;
+    font-weight: 600;
+    border: 1px solid rgba(2, 132, 199, 0.2);
+}
+
+.bubble-text {
+    font-size: 0.85rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    color: #111b21;
+}
+
+.bubble-meta {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
+    font-size: 0.65rem;
+    color: #667781;
+}
+
+.check-marks {
+    color: #53bdeb;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+/* ── Media Message Bubble Cards ── */
+.media-bubble-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: rgba(248, 250, 252, 0.95);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: 8px;
+    margin-bottom: 4px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+
+.media-card-document {
+    border-left: 4px solid #ef4444;
+}
+
+.media-card-image {
+    border-left: 4px solid #10b981;
+}
+
+.media-card-text {
+    display: flex;
+    flex-direction: column;
+}
+
+.media-title {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-3, #64748b);
+    letter-spacing: 0.03em;
+}
+
+.media-body-clean {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-1, #0f172a);
+    word-break: break-word;
+}
+
+/* ── WhatsApp Voice Note Audio Player ── */
+.vn-player {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    min-width: 230px;
+    max-width: 320px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.03);
+}
+
+.vn-incoming {
+    background: rgba(241, 245, 249, 0.8);
+}
+
+.vn-outgoing {
+    background: rgba(16, 185, 129, 0.08);
+}
+
+.vn-play-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: none;
+    background: #10b981;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35);
+    flex-shrink: 0;
+    transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.vn-play-btn:hover {
+    transform: scale(1.05);
+    background: #059669;
+}
+
+.vn-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.vn-bars {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 18px;
+}
+
+.vn-bar {
+    width: 3px;
+    background: #94a3b8;
+    border-radius: 2px;
+    transition: background 0.2s ease;
+}
+
+.vn-player:hover .vn-bar {
+    background: #10b981;
+}
+
+.vn-meta {
+    display: flex;
+    align-items: center;
+}
+
+.vn-time {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.vn-mic-badge {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+/* ── WhatsApp Image Attachment Card ── */
+.wa-image-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 290px;
+}
+
+.wa-image-thumb-wrap {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    background: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-height: 220px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.wa-image-thumb {
+    width: 100%;
+    max-height: 220px;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.wa-image-thumb-wrap:hover .wa-image-thumb {
+    transform: scale(1.02);
+    filter: brightness(0.92);
+}
+
+.wa-image-zoom-overlay {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(4px);
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    opacity: 0.9;
+    transition: opacity 0.15s ease;
+}
+
+.wa-image-thumb-wrap:hover .wa-image-zoom-overlay {
+    opacity: 1;
+    background: rgba(16, 185, 129, 0.9);
+}
+
+.wa-image-caption {
+    font-size: 0.82rem;
+    color: #111b21;
+    padding: 2px 4px;
+    word-break: break-word;
+}
+
+/* ── Human-Friendly WhatsApp Bot Flow Cards ── */
+.interactive-flow-card {
+    background: #ffffff;
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    border-left: 4px solid #10b981;
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 6px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 360px;
+}
+
+.flow-card-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #065f46;
+}
+
+.flow-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.flow-prompt-en {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #1e293b;
+    line-height: 1.4;
+}
+
+.flow-prompt-ar {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: #475569;
+    direction: rtl;
+    line-height: 1.4;
+}
+
+.flow-pills-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.flow-options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.flow-pill {
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: #065f46;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 8px;
+    text-align: center;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+}
+
+.flow-card-success {
+    border-left-color: #10b981;
+    background: linear-gradient(135deg, rgba(240, 253, 244, 0.95), rgba(255, 255, 255, 0.98));
+}
+
+/* ── Customer Interactive Selection Card ── */
+.user-selection-card {
+    margin-bottom: 4px;
+}
+
+.selection-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(238, 242, 255, 0.95);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    padding: 5px 12px;
+    border-radius: 14px;
+    font-size: 0.78rem;
+}
+
+.selection-lbl {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #4f46e5;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.selection-val {
+    font-weight: 700;
+    color: #1e1b4b;
+}
+
+/* ── Lightbox Overlay ── */
+.image-lightbox-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    animation: fadeIn 0.2s ease-out;
+}
+
+.image-lightbox-card {
+    position: relative;
+    max-width: 90vw;
+    max-height: 90vh;
+    background: #0f172a;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.lightbox-close-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 2;
+    transition: background 0.15s ease;
+}
+
+.lightbox-close-btn:hover {
+    background: #ef4444;
+}
+
+.lightbox-image {
+    max-width: 85vw;
+    max-height: 80vh;
+    object-fit: contain;
+    display: block;
+}
+
+.lightbox-caption {
+    width: 100%;
+    padding: 10px 16px;
+    background: rgba(15, 23, 42, 0.95);
+    color: #f8fafc;
+    font-size: 0.85rem;
+    text-align: center;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Quick Templates Bar */
+.quick-templates-bar {
+    padding: 6px 14px;
+    background: rgba(248, 250, 252, 0.9);
+    border-top: 1px solid rgba(226, 232, 240, 0.8);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    white-space: nowrap;
+}
+
+.templates-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-3, #64748b);
+    margin-right: 4px;
+}
+
+.template-chip {
+    background: #ffffff;
+    border: 1px solid rgba(203, 213, 225, 0.8);
+    color: var(--text-2, #334155);
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 12px;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    transition: all 0.15s ease;
+}
+
+.template-chip:hover {
+    background: rgba(37, 211, 102, 0.12);
+    border-color: #10b981;
+    color: #065f46;
+}
+
+/* ── Attachment Preview Bar ── */
+.attachment-preview-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(241, 245, 249, 0.95);
+    border: 1px solid rgba(203, 213, 225, 0.9);
+    border-bottom: none;
+    padding: 6px 14px;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    margin: 0 14px -1px 14px;
+}
+
+.attachment-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: var(--text-1, #0f172a);
+}
+
+.attachment-filename {
+    font-weight: 600;
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.attachment-filesize {
+    font-size: 0.72rem;
+    color: var(--text-3, #64748b);
+}
+
+.attachment-remove-btn {
+    background: none;
+    border: none;
+    color: var(--text-3, #94a3b8);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: all 0.15s ease;
+}
+
+.attachment-remove-btn:hover {
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.12);
+}
+
+/* Chat Composer */
+.chat-composer {
+    padding: 10px 14px;
+    border-top: 1px solid rgba(226, 232, 240, 0.8);
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    background: rgba(248, 250, 252, 0.95);
+}
+
+.attachment-btn-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.attachment-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: #ffffff;
+    border: 1px solid rgba(203, 213, 225, 0.9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-2, #475569);
+    cursor: pointer;
+    transition: all 0.18s ease;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+}
+
+.attachment-btn:hover {
+    background: rgba(16, 185, 129, 0.12);
+    color: #059669;
+    border-color: #10b981;
+    transform: scale(1.04);
+}
+
+.composer-input-wrap {
+    flex: 1;
+    position: relative;
+}
+
+.composer-textarea {
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid rgba(203, 213, 225, 0.9);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    color: var(--text-1, #0f172a);
+    resize: none;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    font-family: inherit;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.03);
+}
+
+.composer-textarea:focus {
+    border-color: #10b981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}
+
+.composer-send-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #10b981, #059669);
+    border: none;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35);
+}
+
+.composer-send-btn:hover:not(:disabled) {
+    transform: scale(1.04);
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.5);
+}
+
+.composer-send-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+/* ── PANE 3: CUSTOMER 360 & CONTEXT ── */
+.pane-customer-context {
+    background: var(--bg-card-solid, rgba(255, 255, 255, 0.88));
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border-1, rgba(255, 255, 255, 0.6));
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px;
+    box-shadow: var(--shadow-card, 0 4px 20px rgba(0, 0, 0, 0.05));
+}
+
+.context-placeholder {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--text-3, #64748b);
+    font-size: 0.82rem;
+    padding: 20px;
+}
+
+.context-content {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.profile-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: rgba(248, 250, 252, 0.8);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    border-radius: 10px;
+    padding: 16px 12px;
+    text-align: center;
+}
+
+.profile-avatar {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 8px;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.12);
+}
+
+.profile-name {
+    margin: 0 0 3px 0;
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--text-1, #0f172a);
+}
+
+.profile-phone {
+    font-size: 0.78rem;
+    color: var(--text-3, #64748b);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+}
+
+.profile-company-pill {
+    margin-top: 8px;
+    padding: 3px 10px;
+    background: rgba(59, 130, 246, 0.12);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 14px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #1d4ed8;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.quick-actions-box, .metadata-box, .bot-info-box {
+    background: rgba(248, 250, 252, 0.8);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    border-radius: 10px;
+    padding: 12px;
+}
+
+.box-title {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-3, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 10px;
+}
+
+.meta-row-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(226, 232, 240, 0.6);
+    font-size: 0.75rem;
+}
+
+.meta-row-item:last-child {
+    border-bottom: none;
+}
+
+.meta-lbl {
+    color: var(--text-3, #64748b);
+}
+
+.meta-v {
+    color: var(--text-1, #0f172a);
+    font-weight: 600;
+}
+
+.bot-info-box {
+    background: rgba(236, 253, 245, 0.7);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.bot-info-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: #065f46;
+    margin-bottom: 4px;
+    font-weight: 700;
+}
+
+.bot-desc {
+    margin: 0;
+    font-size: 0.72rem;
+    color: #047857;
+    line-height: 1.4;
+}
+
+.loading-state, .loading-chat-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 30px;
+    color: var(--text-3, #64748b);
+    font-size: 0.8rem;
+}
+
+.empty-inquiry-state, .no-messages-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 10px;
+    text-align: center;
+    color: var(--text-3, #64748b);
+}
+
+.empty-title {
+    font-weight: 700;
+    margin: 8px 0 2px 0;
+    color: var(--text-1, #0f172a);
+}
+
+.empty-subtitle {
+    font-size: 0.75rem;
+    margin: 0;
+    color: var(--text-3, #94a3b8);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   DARK MODE OVERRIDES (If User switches CRM theme to Dark)
+   ══════════════════════════════════════════════════════════════════ */
+[data-theme="dark"] .hub-header-bar,
+[data-theme="dark"] .pane-inquiry-queue,
+[data-theme="dark"] .pane-chat-dialogue,
+[data-theme="dark"] .pane-customer-context {
+    background: rgba(15, 23, 42, 0.85) !important;
+    border-color: rgba(34, 197, 94, 0.22) !important;
+}
+
+[data-theme="dark"] .kpi-card {
+    background: rgba(15, 23, 42, 0.75) !important;
+    border-color: rgba(34, 197, 94, 0.22) !important;
+}
+
+[data-theme="dark"] .kpi-val,
+[data-theme="dark"] .main-title,
+[data-theme="dark"] .queue-header-title h3,
+[data-theme="dark"] .customer-name,
+[data-theme="dark"] .user-fullname,
+[data-theme="dark"] .profile-name,
+[data-theme="dark"] .meta-v,
+[data-theme="dark"] .empty-title {
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .inquiry-card {
+    background: rgba(15, 23, 42, 0.4) !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme="dark"] .inquiry-card:hover {
+    background: rgba(30, 41, 59, 0.6) !important;
+}
+
+[data-theme="dark"] .inquiry-card.selected {
+    background: rgba(16, 185, 129, 0.15) !important;
+    border-color: #10b981 !important;
+}
+
+[data-theme="dark"] .chat-messages-container {
+    background: #0b141a !important;
+    background-image: radial-gradient(rgba(255,255,255,0.03) 1px, transparent 0) !important;
+}
+
+[data-theme="dark"] .bubble-incoming {
+    background: #202c33 !important;
+    color: #e9edef !important;
+    border-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+[data-theme="dark"] .bubble-incoming .bubble-text {
+    color: #e9edef !important;
+}
+
+[data-theme="dark"] .bubble-outgoing {
+    background: #005c4b !important;
+    color: #e9edef !important;
+    border-color: rgba(37, 211, 102, 0.2) !important;
+}
+
+[data-theme="dark"] .bubble-outgoing .bubble-text {
+    color: #e9edef !important;
+}
+
+[data-theme="dark"] .bubble-meta {
+    color: rgba(255, 255, 255, 0.6) !important;
+}
+
+[data-theme="dark"] .chat-header,
+[data-theme="dark"] .quick-templates-bar,
+[data-theme="dark"] .chat-composer,
+[data-theme="dark"] .profile-card,
+[data-theme="dark"] .quick-actions-box,
+[data-theme="dark"] .metadata-box {
+    background: rgba(15, 23, 42, 0.6) !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme="dark"] .search-input,
+[data-theme="dark"] .composer-textarea {
+    background: rgba(15, 23, 42, 0.9) !important;
+    border-color: rgba(255, 255, 255, 0.15) !important;
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .template-chip {
+    background: rgba(30, 41, 59, 0.8) !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .interactive-flow-card {
+    background: rgba(15, 23, 42, 0.85) !important;
+    border-color: rgba(16, 185, 129, 0.3) !important;
+}
+
+[data-theme="dark"] .flow-prompt-en {
+    color: #f1f5f9 !important;
+}
+
+[data-theme="dark"] .flow-prompt-ar {
+    color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .flow-pill {
+    background: rgba(16, 185, 129, 0.15) !important;
+    color: #34d399 !important;
+    border-color: rgba(16, 185, 129, 0.4) !important;
+}
+
+[data-theme="dark"] .selection-pill {
+    background: rgba(30, 27, 75, 0.7) !important;
+    border-color: rgba(99, 102, 241, 0.4) !important;
+}
+
+[data-theme="dark"] .selection-val {
+    color: #e0e7ff !important;
+}
+
+[data-theme="dark"] .vn-incoming {
+    background: rgba(30, 41, 59, 0.7) !important;
+}
+
+[data-theme="dark"] .vn-outgoing {
+    background: rgba(16, 185, 129, 0.15) !important;
+}
+
+/* Attachment Preview Bar in Composer */
+.attachment-preview-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px dashed rgba(16, 185, 129, 0.35);
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin: 0 14px 10px;
+}
+.attachment-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    overflow: hidden;
+    flex: 1;
+}
+.attachment-thumb-wrap {
+    position: relative;
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.attachment-preview-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.2s ease;
+}
+.attachment-thumb-wrap:hover .attachment-preview-thumb {
+    transform: scale(1.08);
+}
+.attachment-zoom-hint {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+.attachment-thumb-wrap:hover .attachment-zoom-hint {
+    opacity: 1;
+}
+.attachment-doc-badge {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: #ef4444;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.attachment-badge-text {
+    font-size: 0.58rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-top: 1px;
+}
+.attachment-details-col {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.attachment-filename {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-1, #0f172a);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.attachment-filesize {
+    font-size: 0.72rem;
+    color: var(--text-3, #64748b);
+    font-weight: 600;
+}
+.attachment-remove-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: none;
+    background: rgba(0,0,0,0.06);
+    color: var(--text-2, #334155);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.attachment-remove-btn:hover {
+    background: #fee2e2;
+    color: #dc2626;
+}
+</style>
+
+
+@code {
+    private List<WhatsAppInquiryItemDto> _inquiries = new();
+    private List<WhatsAppMessageItemDto> _chatHistory = new();
+    private WhatsAppInquiryItemDto? _selectedInquiry;
+    private WhatsAppDepartmentSummaryDto _summary = new();
+
+    private string SelectedDepartment { get; set; } = "All";
+    private string SelectedStatus { get; set; } = "All";
+    private string _searchQuery = string.Empty;
+    private string _replyMessageText = string.Empty;
+
+    private bool _isLoadingInquiries = false;
+    private bool _isLoadingChat = false;
+    private bool _isSendingReply = false;
+    private bool _isAutoRefresh = true;
+    private bool _isServiceActive = true;
+
+    // Media attachment state
+    private byte[]? _attachedFileBytes;
+    private string? _attachedFileName;
+    private string? _attachedMimeType;
+    private string? _attachedFileSizeText;
+    private bool _attachedIsImage;
+    private string? _attachmentWarning;
+    private string? _attachedPreviewUrl;
+
+    // Audio Player & Image Lightbox Preview
+    private int? _playingAudioId;
+    private string? _previewImageUrl;
+    private string? _previewImageCaption;
+
+    private System.Threading.Timer? _autoRefreshTimer;
+
+    private string AgentName => Auth.DisplayName ?? "Green Concrete Agent";
+
+    // ── Unread State & Notification Alerts ─────────────────────────────────
+    private bool _filterOnlyUnread = false;
+    private bool _soundEnabled = true;
+    private bool _hasInitialLoaded = false;
+    private Dictionary<int, DateTime> _readContactTimestamps = new();
+    private HashSet<int> _manuallyReadTicketIds = new();
+    private Dictionary<int, DateTime> _lastKnownTimestamps = new();
+
+    private bool IsInquiryUnread(WhatsAppInquiryItemDto inq)
+    {
+        if (_selectedInquiry?.TicketId == inq.TicketId)
+            return false;
+
+        if (_readContactTimestamps.TryGetValue(inq.WhatsAppContactId, out var lastRead))
+        {
+            return inq.LastMessageTime > lastRead;
+        }
+
+        if (_manuallyReadTicketIds.Contains(inq.TicketId))
+            return false;
+
+        return inq.UnreadCount > 0 || inq.Status == "OpenQueue";
+    }
+
+    private int GetUnreadCount(WhatsAppInquiryItemDto inq)
+    {
+        if (!IsInquiryUnread(inq)) return 0;
+        return inq.UnreadCount > 0 ? inq.UnreadCount : 1;
+    }
+
+    private int TotalUnreadCount => _inquiries.Count(IsInquiryUnread);
+
+    private void ToggleOnlyUnreadFilter()
+    {
+        _filterOnlyUnread = !_filterOnlyUnread;
+    }
+
+    private void ToggleSound()
+    {
+        _soundEnabled = !_soundEnabled;
+        if (_soundEnabled)
+        {
+            _ = PlayChimeAsync();
+            Snackbar.Add("WhatsApp chime enabled.", Severity.Info);
+        }
+        else
+        {
+            Snackbar.Add("WhatsApp chime muted.", Severity.Normal);
+        }
+    }
+
+    private async Task PlayChimeAsync()
+    {
+        try
+        {
+            const string js = "try{const c=new(window.AudioContext||window.webkitAudioContext)();const o=c.createOscillator();const g=c.createGain();o.type='sine';o.frequency.setValueAtTime(659.25,c.currentTime);o.frequency.setValueAtTime(880,c.currentTime+0.08);g.gain.setValueAtTime(0.2,c.currentTime);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+0.22);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+0.22);}catch(e){}";
+            await JS.InvokeVoidAsync("eval", js);
+        }
+        catch { }
+    }
+
+    private async Task ShowBrowserNotificationAsync(string sender, string? body)
+    {
+        try
+        {
+            var cleanSender = (sender ?? "Customer").Replace("'", " ").Replace('"', ' ');
+            var cleanBody = (CleanSnippet(body) ?? "New inquiry received").Replace("'", " ").Replace('"', ' ');
+            var js = "try{if('Notification' in window && Notification.permission==='granted'){new Notification('WhatsApp: " + cleanSender + "', {body:'" + cleanBody + "', icon:'https://erp.greenconcrete.sa:8010/ChatbotWhatsappApi/images/khadra_welcome_hd.png'});}}catch(e){}";
+            await JS.InvokeVoidAsync("eval", js);
+        }
+        catch { }
+    }
+
+    private List<WhatsAppInquiryItemDto> _filteredInquiries
+    {
+        get
+        {
+            var list = _inquiries.AsEnumerable();
+
+            if (_filterOnlyUnread)
+            {
+                list = list.Where(IsInquiryUnread);
+            }
+
+            if (!string.IsNullOrWhiteSpace(SelectedDepartment) && SelectedDepartment != "All")
+            {
+                list = list.Where(i => string.Equals(i.Department, SelectedDepartment, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(SelectedStatus) && SelectedStatus != "All")
+            {
+                list = list.Where(i => string.Equals(i.Status, SelectedStatus, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(_searchQuery))
+            {
+                var q = _searchQuery.Trim().ToLower();
+                list = list.Where(i =>
+                    i.CustomerPhone.Contains(q) ||
+                    i.CustomerName.ToLower().Contains(q) ||
+                    (i.CompanyName != null && i.CompanyName.ToLower().Contains(q)) ||
+                    (i.LastMessageText != null && i.LastMessageText.ToLower().Contains(q)));
+            }
+
+            return list.OrderByDescending(IsInquiryUnread)
+                       .ThenByDescending(i => i.LastMessageTime)
+                       .ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.HasPageAccess("whatsapp-support"))
+        {
+            Nav.NavigateTo("dashboard");
+            return;
+        }
+
+        await LoadSummaryAsync();
+        await LoadInquiriesAsync(false);
+
+        // Start 3-second background polling timer
+        _autoRefreshTimer = new System.Threading.Timer(async _ =>
+        {
+            if (_isAutoRefresh)
+            {
+                await InvokeAsync(async () =>
+                {
+                    await LoadInquiriesAsync(silent: true);
+                    if (_selectedInquiry != null)
+                    {
+                        await LoadChatHistoryAsync(_selectedInquiry.WhatsAppContactId, silent: true);
+                    }
+                    await LoadSummaryAsync();
+                    StateHasChanged();
+                });
+            }
+        }, null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3));
+    }
+
+    private async Task LoadInquiriesAsync(bool silent = false)
+    {
+        if (!silent) _isLoadingInquiries = true;
+        try
+        {
+            var fresh = await WhatsAppApi.GetInquiriesAsync();
+            if (fresh != null)
+            {
+                if (_hasInitialLoaded && _soundEnabled)
+                {
+                    bool hasNewMessage = false;
+                    string? sender = null;
+                    string? snippet = null;
+
+                    foreach (var item in fresh)
+                    {
+                        if (_lastKnownTimestamps.TryGetValue(item.WhatsAppContactId, out var prev) &&
+                            item.LastMessageTime > prev &&
+                            item.WhatsAppContactId != _selectedInquiry?.WhatsAppContactId)
+                        {
+                            hasNewMessage = true;
+                            sender = item.CustomerName;
+                            snippet = item.LastMessageText;
+                            break;
+                        }
+                    }
+
+                    if (hasNewMessage)
+                    {
+                        _ = PlayChimeAsync();
+                        if (!string.IsNullOrEmpty(sender))
+                        {
+                            _ = ShowBrowserNotificationAsync(sender, snippet);
+                        }
+                    }
+                }
+
+                foreach (var item in fresh)
+                {
+                    _lastKnownTimestamps[item.WhatsAppContactId] = item.LastMessageTime;
+                }
+                _inquiries = fresh;
+            }
+            _hasInitialLoaded = true;
+            _isServiceActive = true;
+        }
+        catch (Exception ex)
+        {
+            _isServiceActive = false;
+            if (!silent) Snackbar.Add($"Failed to load inquiries: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            if (!silent) _isLoadingInquiries = false;
+        }
+    }
+
+    private async Task LoadSummaryAsync()
+    {
+        try
+        {
+            var sum = await WhatsAppApi.GetSummaryAsync();
+            if (sum != null) _summary = sum;
+        }
+        catch { }
+    }
+
+    private async Task SelectInquiry(WhatsAppInquiryItemDto inquiry)
+    {
+        _selectedInquiry = inquiry;
+        _readContactTimestamps[inquiry.WhatsAppContactId] = DateTime.UtcNow;
+        _manuallyReadTicketIds.Add(inquiry.TicketId);
+        inquiry.UnreadCount = 0;
+        await LoadChatHistoryAsync(inquiry.WhatsAppContactId, silent: false);
+        await ScrollChatToBottom();
+    }
+
+    private async Task LoadChatHistoryAsync(int contactId, bool silent = false)
+    {
+        if (!silent) _isLoadingChat = true;
+        try
+        {
+            _chatHistory = await WhatsAppApi.GetChatHistoryAsync(contactId);
+        }
+        catch (Exception ex)
+        {
+            if (!silent) Snackbar.Add($"Failed to load chat history: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            if (!silent) _isLoadingChat = false;
+        }
+    }
+
+    private async Task ClaimSelectedInquiryAsync()
+    {
+        if (_selectedInquiry == null) return;
+        var success = await WhatsAppApi.ClaimInquiryAsync(_selectedInquiry.TicketId, null, AgentName);
+        if (success)
+        {
+            _selectedInquiry.Status = "InProgress";
+            _selectedInquiry.AssignedAgentName = AgentName;
+            Snackbar.Add("Inquiry claimed and assigned to you.", Severity.Success);
+            await LoadInquiriesAsync(silent: true);
+            await LoadSummaryAsync();
+        }
+        else
+        {
+            Snackbar.Add("Failed to claim inquiry.", Severity.Error);
+        }
+    }
+
+    private async Task ResolveSelectedInquiryAsync()
+    {
+        if (_selectedInquiry == null) return;
+        var success = await WhatsAppApi.ResolveInquiryAsync(_selectedInquiry.TicketId);
+        if (success)
+        {
+            _selectedInquiry.Status = "Resolved";
+            Snackbar.Add("Inquiry marked as Resolved.", Severity.Success);
+            await LoadInquiriesAsync(silent: true);
+            await LoadSummaryAsync();
+        }
+        else
+        {
+            Snackbar.Add("Failed to resolve inquiry.", Severity.Error);
+        }
+    }
+
+    private async Task SendReplyAsync()
+    {
+        if (_selectedInquiry == null || _isSendingReply) return;
+        if (string.IsNullOrWhiteSpace(_replyMessageText) && _attachedFileBytes == null) return;
+
+        _isSendingReply = true;
+        var textToSend = _replyMessageText?.Trim() ?? string.Empty;
+        try
+        {
+            string? base64 = _attachedFileBytes != null ? Convert.ToBase64String(_attachedFileBytes) : null;
+            string? fileName = _attachedFileName;
+            string? mimeType = _attachedMimeType;
+            string? mediaType = _attachedFileBytes != null ? (_attachedIsImage ? "image" : "document") : null;
+
+            var success = await WhatsAppApi.SendReplyAsync(
+                contactId: _selectedInquiry.WhatsAppContactId,
+                recipientPhone: _selectedInquiry.CustomerPhone,
+                messageText: textToSend,
+                agentId: null,
+                agentName: AgentName,
+                mediaBase64: base64,
+                mediaFileName: fileName,
+                mediaMimeType: mimeType,
+                mediaType: mediaType);
+
+            if (success)
+            {
+                _replyMessageText = string.Empty;
+                ClearAttachment();
+                Snackbar.Add("WhatsApp reply dispatched via Meta Cloud API.", Severity.Success);
+                await LoadChatHistoryAsync(_selectedInquiry.WhatsAppContactId, silent: false);
+                await LoadInquiriesAsync(silent: true);
+                await ScrollChatToBottom();
+            }
+            else
+            {
+                Snackbar.Add("Failed to send WhatsApp reply.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSendingReply = false;
+        }
+    }
+
+    private async Task HandleAttachmentSelected(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            _attachmentWarning = null;
+            var file = e.File;
+            if (file == null) return;
+
+            var ext = Path.GetExtension(file.Name).ToLowerInvariant();
+            var mime = file.ContentType?.ToLowerInvariant() ?? "";
+            
+            // Normalize MIME type
+            if (string.IsNullOrWhiteSpace(mime) || mime == "application/octet-stream")
+            {
+                mime = ext switch
+                {
+                    ".jpg" or ".jpeg" => "image/jpeg",
+                    ".png" => "image/png",
+                    ".webp" => "image/webp",
+                    ".gif" => "image/gif",
+                    ".pdf" => "application/pdf",
+                    ".doc" => "application/msword",
+                    ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    ".xls" => "application/vnd.ms-excel",
+                    ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    _ => "application/octet-stream"
+                };
+            }
+
+            var isImage = ext is ".jpg" or ".jpeg" or ".png" or ".webp" || mime.StartsWith("image/");
+            var isAudio = ext is ".mp3" or ".wav" or ".ogg" or ".m4a" or ".opus" or ".aac" || mime.StartsWith("audio/");
+
+            if (isAudio)
+            {
+                _attachmentWarning = "Audio attachments are disabled. Please attach an Image (max 5 MB) or Document (max 15 MB).";
+                Snackbar.Add(_attachmentWarning, Severity.Warning);
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+
+            var sizeText = file.Size > 1024 * 1024 
+                ? $"{(file.Size / (1024.0 * 1024.0)):F1} MB" 
+                : $"{(file.Size / 1024.0):F0} KB";
+
+            const long maxImageSize = 5 * 1024 * 1024;  // 5 MB limit for images
+            const long maxDocSize = 15 * 1024 * 1024;   // 15 MB limit for documents
+
+            if (isImage && file.Size > maxImageSize)
+            {
+                _attachmentWarning = $"⚠️ Image '{file.Name}' ({sizeText}) exceeds the 5 MB limit. Please select an image under 5 MB.";
+                Snackbar.Add(_attachmentWarning, Severity.Warning);
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+
+            if (!isImage && file.Size > maxDocSize)
+            {
+                _attachmentWarning = $"⚠️ Document '{file.Name}' ({sizeText}) exceeds the 15 MB limit. Please select a document under 15 MB.";
+                Snackbar.Add(_attachmentWarning, Severity.Warning);
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+
+            using var ms = new MemoryStream();
+            await file.OpenReadStream(maxDocSize).CopyToAsync(ms);
+            var bytes = ms.ToArray();
+
+            _attachedFileName = file.Name;
+            _attachedMimeType = mime;
+            _attachedFileSizeText = sizeText;
+            _attachedIsImage = isImage;
+            _attachedFileBytes = bytes;
+            _attachedPreviewUrl = isImage ? $"data:{mime};base64,{Convert.ToBase64String(bytes)}" : null;
+
+            Snackbar.Add($"Attached {file.Name} ({sizeText})", Severity.Info);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            _attachmentWarning = $"Error reading file: {ex.Message}";
+            Snackbar.Add(_attachmentWarning, Severity.Error);
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void ClearAttachment()
+    {
+        _attachedFileBytes = null;
+        _attachedFileName = null;
+        _attachedMimeType = null;
+        _attachedFileSizeText = null;
+        _attachedIsImage = false;
+        _attachedPreviewUrl = null;
+        _attachmentWarning = null;
+        StateHasChanged();
+    }
+
+    private static string CleanMediaBody(string? body, string tag)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return "Attachment";
+        var text = body.Trim();
+        if (text.StartsWith(tag, StringComparison.OrdinalIgnoreCase))
+        {
+            text = text.Substring(tag.Length).Trim();
+        }
+        return string.IsNullOrWhiteSpace(text) ? "Attachment" : text;
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey)
+        {
+            await SendReplyAsync();
+        }
+    }
+
+    private void SetReplyTemplate(string text)
+    {
+        _replyMessageText = text;
+    }
+
+    private async Task TriggerCallAsync()
+    {
+        if (_selectedInquiry == null || string.IsNullOrWhiteSpace(_selectedInquiry.CustomerPhone)) return;
+
+        Snackbar.Add($"Dispatching instant PBX call to {_selectedInquiry.CustomerPhone}...", Severity.Info);
+        try
+        {
+            var (success, msg) = await TelephonySvc.TriggerDirectPbxCallAsync(_selectedInquiry.CustomerPhone, _selectedInquiry.CustomerName);
+            if (success)
+            {
+                Snackbar.Add($"Call dispatched: {msg}", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add($"Telephony dispatch: {msg}", Severity.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Telephony error: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void NavigateToQuotation()
+    {
+        Nav.NavigateTo("quotations");
+    }
+
+    private void NavigateToLeads()
+    {
+        if (_selectedInquiry != null)
+        {
+            Nav.NavigateTo($"leads?search={Uri.EscapeDataString(_selectedInquiry.CustomerPhone)}");
+        }
+    }
+
+    private void SetDepartmentFilter(string dept)
+    {
+        SelectedDepartment = dept;
+    }
+
+    private void SetStatusFilter(string status)
+    {
+        SelectedStatus = status;
+        _filterOnlyUnread = false;
+    }
+
+    private void ToggleAutoRefresh()
+    {
+        _isAutoRefresh = !_isAutoRefresh;
+    }
+
+    private async Task ScrollChatToBottom()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("eval", "var el = document.getElementById('chatMessagesContainer'); if(el) { setTimeout(function(){ el.scrollTop = el.scrollHeight; }, 100); }");
+        }
+        catch { }
+    }
+
+    private static string FormatDeptLabel(string? dept) => dept switch
+    {
+        "OrderBooking" => "Order Booking 📋",
+        "OperationSupport" => "Operation Support 🏗️",
+        "Helpdesk" => "Helpdesk ☎️",
+        _ => "General 💬"
+    };
+
+    private static string GetAvatarBackground(string? dept) => dept switch
+    {
+        "OrderBooking" => "background: linear-gradient(135deg, #2563eb, #1d4ed8);",
+        "OperationSupport" => "background: linear-gradient(135deg, #d97706, #b45309);",
+        "Helpdesk" => "background: linear-gradient(135deg, #7c3aed, #6d28d9);",
+        _ => "background: linear-gradient(135deg, #059669, #047857);"
+    };
+
+    private static string GetInitials(string? name, string? phone)
+    {
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 2) return $"{parts[0][0]}{parts[1][0]}".ToUpper();
+            if (parts.Length == 1 && parts[0].Length >= 2) return parts[0].Substring(0, 2).ToUpper();
+            if (parts.Length == 1 && parts[0].Length == 1) return parts[0].ToUpper();
+        }
+        if (!string.IsNullOrWhiteSpace(phone) && phone.Length >= 2)
+        {
+            return phone.Substring(phone.Length - 2);
+        }
+        return "WA";
+    }
+
+    private static string FormatTime(DateTime dt)
+    {
+        var diff = DateTime.UtcNow - dt;
+        if (diff.TotalMinutes < 1) return "Just now";
+        if (diff.TotalMinutes < 60) return $"{(int)diff.TotalMinutes}m ago";
+        if (diff.TotalHours < 24) return $"{(int)diff.TotalHours}h ago";
+        if (diff.TotalDays < 7) return $"{(int)diff.TotalDays}d ago";
+        return dt.ToString("MMM dd");
+    }
+
+    private static string CleanSnippet(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "No message content";
+        return text.Replace("\r", " ").Replace("\n", " ").Trim();
+    }
+
+    private static string FormatMessageText(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+        return text;
+    }
+
+    private async Task TogglePlayAudio(int messageId)
+    {
+        try
+        {
+            if (_playingAudioId == messageId)
+            {
+                await JS.InvokeVoidAsync("eval", $"document.getElementById('audio_{messageId}')?.pause()");
+                _playingAudioId = null;
+            }
+            else
+            {
+                if (_playingAudioId.HasValue)
+                {
+                    await JS.InvokeVoidAsync("eval", $"document.getElementById('audio_{_playingAudioId.Value}')?.pause()");
+                }
+                _playingAudioId = messageId;
+                await JS.InvokeVoidAsync("eval", $"var a = document.getElementById('audio_{messageId}'); if(a){{ a.currentTime = 0; a.play(); a.onended = function(){{ window.dispatchEvent(new CustomEvent('audioEnded', {{ detail: {messageId} }})); }}; }}");
+            }
+        }
+        catch { }
+    }
+
+    private void OpenImagePreview(string url, string caption)
+    {
+        _previewImageUrl = url;
+        _previewImageCaption = caption;
+    }
+
+    private void CloseImagePreview()
+    {
+        _previewImageUrl = null;
+        _previewImageCaption = null;
+    }
+
+    private static string CleanMediaCaption(string? body, string tag)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return string.Empty;
+        var text = body.Replace(tag, "").Trim();
+        return text;
+    }
+
+    private static bool IsAutomatedBotMessage(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return false;
+        return body.Contains("[Interactive") || 
+               body.Contains("[Options:") || 
+               body.Contains("[Menu:") || 
+               body.Contains("Khadra") || 
+               body.Contains("Operations Command Center") ||
+               body.Contains("مركز قيادة العمليات") ||
+               body.Contains("الخرسانة الخضراء");
+    }
+
+    private static string ExtractPrompt(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return string.Empty;
+        int optIdx = body.IndexOf("\n[Options:", StringComparison.OrdinalIgnoreCase);
+        if (optIdx == -1) optIdx = body.IndexOf("[Options:", StringComparison.OrdinalIgnoreCase);
+        if (optIdx != -1) return body.Substring(0, optIdx).Trim();
+
+        int menuIdx = body.IndexOf("\n[Menu:", StringComparison.OrdinalIgnoreCase);
+        if (menuIdx == -1) menuIdx = body.IndexOf("[Menu:", StringComparison.OrdinalIgnoreCase);
+        if (menuIdx != -1) return body.Substring(0, menuIdx).Trim();
+
+        return body;
+    }
+
+    private static List<string> ExtractOptions(string? body)
+    {
+        var list = new List<string>();
+        if (string.IsNullOrWhiteSpace(body)) return list;
+        
+        int optIdx = body.IndexOf("[Options:", StringComparison.OrdinalIgnoreCase);
+        if (optIdx != -1)
+        {
+            int endIdx = body.IndexOf("]", optIdx);
+            if (endIdx != -1)
+            {
+                var raw = body.Substring(optIdx + 9, endIdx - (optIdx + 9));
+                list.AddRange(raw.Split('|', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()));
+            }
+        }
+        return list;
+    }
+
+    private static string? ExtractMenuLabel(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return null;
+        int menuIdx = body.IndexOf("[Menu:", StringComparison.OrdinalIgnoreCase);
+        if (menuIdx != -1)
+        {
+            int endIdx = body.IndexOf("]", menuIdx);
+            if (endIdx != -1)
+            {
+                return body.Substring(menuIdx + 6, endIdx - (menuIdx + 6)).Trim();
+            }
+        }
+        return null;
+    }
+
+    private static string CleanSelectionText(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return string.Empty;
+        var s = body.Replace("[List Reply]", "")
+                    .Replace("[Button Reply]", "")
+                    .Replace("[Button]", "")
+                    .Trim();
+        if (s.Contains(" - "))
+        {
+            var parts = s.Split(" - ", StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length > 1) return parts[1].Trim();
+        }
+        return s;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("eval", "document.querySelector('.page-body')?.classList.add('page-body--no-scroll')");
+            }
+            catch { }
+        }
+    }
+
+    public void Dispose()
+    {
+        _autoRefreshTimer?.Dispose();
+        try
+        {
+            _ = JS.InvokeVoidAsync("eval", "document.querySelector('.page-body')?.classList.remove('page-body--no-scroll')");
+        }
+        catch { }
+    }
+}

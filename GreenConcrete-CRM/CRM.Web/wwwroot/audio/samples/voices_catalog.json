@@ -1,0 +1,226 @@
+[
+  {
+    "id": "ar-EG-SalmaNeural",
+    "name": "Microsoft Salma Online (Natural) - Arabic (Egypt)",
+    "gender": "Female",
+    "locale": "ar-EG",
+    "lang": "Arabic",
+    "accent": "Arab"
+  },
+  {
+    "id": "ar-EG-ShakirNeural",
+    "name": "Microsoft Shakir Online (Natural) - Arabic (Egypt)",
+    "gender": "Male",
+    "locale": "ar-EG",
+    "lang": "Arabic",
+    "accent": "Arab"
+  },
+  {
+    "id": "ar-SA-HamedNeural",
+    "name": "Microsoft Hamed Online (Natural) - Arabic (Saudi Arabia)",
+    "gender": "Male",
+    "locale": "ar-SA",
+    "lang": "Arabic",
+    "accent": "Saudi"
+  },
+  {
+    "id": "ar-SA-ZariyahNeural",
+    "name": "Microsoft Zariyah Online (Natural) - Arabic (Saudi Arabia)",
+    "gender": "Female",
+    "locale": "ar-SA",
+    "lang": "Arabic",
+    "accent": "Saudi"
+  },
+  {
+    "id": "ar-AE-FatimaNeural",
+    "name": "Microsoft Fatima Online (Natural) - Arabic (United Arab Emirates)",
+    "gender": "Female",
+    "locale": "ar-AE",
+    "lang": "Arabic",
+    "accent": "UAE"
+  },
+  {
+    "id": "ar-AE-HamdanNeural",
+    "name": "Microsoft Hamdan Online (Natural) - Arabic (United Arab Emirates)",
+    "gender": "Male",
+    "locale": "ar-AE",
+    "lang": "Arabic",
+    "accent": "UAE"
+  },
+  {
+    "id": "en-US-AvaNeural",
+    "name": "Microsoft Ava Online (Natural) - English (United States)",
+    "gender": "Female",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-AndrewNeural",
+    "name": "Microsoft Andrew Online (Natural) - English (United States)",
+    "gender": "Male",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-EmmaNeural",
+    "name": "Microsoft Emma Online (Natural) - English (United States)",
+    "gender": "Female",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-BrianNeural",
+    "name": "Microsoft Brian Online (Natural) - English (United States)",
+    "gender": "Male",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-GB-LibbyNeural",
+    "name": "Microsoft Libby Online (Natural) - English (United Kingdom)",
+    "gender": "Female",
+    "locale": "en-GB",
+    "lang": "English",
+    "accent": "UK"
+  },
+  {
+    "id": "en-GB-MaisieNeural",
+    "name": "Microsoft Maisie Online (Natural) - English (United Kingdom)",
+    "gender": "Female",
+    "locale": "en-GB",
+    "lang": "English",
+    "accent": "UK"
+  },
+  {
+    "id": "en-GB-RyanNeural",
+    "name": "Microsoft Ryan Online (Natural) - English (United Kingdom)",
+    "gender": "Male",
+    "locale": "en-GB",
+    "lang": "English",
+    "accent": "UK"
+  },
+  {
+    "id": "en-GB-SoniaNeural",
+    "name": "Microsoft Sonia Online (Natural) - English (United Kingdom)",
+    "gender": "Female",
+    "locale": "en-GB",
+    "lang": "English",
+    "accent": "UK"
+  },
+  {
+    "id": "en-GB-ThomasNeural",
+    "name": "Microsoft Thomas Online (Natural) - English (United Kingdom)",
+    "gender": "Male",
+    "locale": "en-GB",
+    "lang": "English",
+    "accent": "UK"
+  },
+  {
+    "id": "en-US-AnaNeural",
+    "name": "Microsoft Ana Online (Natural) - English (United States)",
+    "gender": "Female",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-AndrewMultilingualNeural",
+    "name": "Microsoft AndrewMultilingual Online (Natural) - English (United States)",
+    "gender": "Male",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-AriaNeural",
+    "name": "Microsoft Aria Online (Natural) - English (United States)",
+    "gender": "Female",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-AvaMultilingualNeural",
+    "name": "Microsoft AvaMultilingual Online (Natural) - English (United States)",
+    "gender": "Female",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-BrianMultilingualNeural",
+    "name": "Microsoft BrianMultilingual Online (Natural) - English (United States)",
+    "gender": "Male",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-ChristopherNeural",
+    "name": "Microsoft Christopher Online (Natural) - English (United States)",
+    "gender": "Male",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-EmmaMultilingualNeural",
+    "name": "Microsoft EmmaMultilingual Online (Natural) - English (United States)",
+    "gender": "Female",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-EricNeural",
+    "name": "Microsoft Eric Online (Natural) - English (United States)",
+    "gender": "Male",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-GuyNeural",
+    "name": "Microsoft Guy Online (Natural) - English (United States)",
+    "gender": "Male",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-JennyNeural",
+    "name": "Microsoft Jenny Online (Natural) - English (United States)",
+    "gender": "Female",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-MichelleNeural",
+    "name": "Microsoft Michelle Online (Natural) - English (United States)",
+    "gender": "Female",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-RogerNeural",
+    "name": "Microsoft Roger Online (Natural) - English (United States)",
+    "gender": "Male",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  },
+  {
+    "id": "en-US-SteffanNeural",
+    "name": "Microsoft Steffan Online (Natural) - English (United States)",
+    "gender": "Male",
+    "locale": "en-US",
+    "lang": "English",
+    "accent": "US"
+  }
+]

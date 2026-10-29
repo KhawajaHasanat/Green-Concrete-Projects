@@ -1,0 +1,934 @@
+@page "/market-intelligence"
+@implements IDisposable
+@inject MarketIntelligenceService MarketSvc
+@inject NavigationManager Nav
+@inject AuthStateService Auth
+@inject CountryStateService CountryState
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@inject ApiClient Api
+
+<PageTitle>Market Intelligence — AION ERP</PageTitle>
+
+<!-- ═══════════════════════════════════════════════════════════
+     HEADER & COUNTRY FILTER TABS
+     ═══════════════════════════════════════════════════════════ -->
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+    <div>
+        <div style="display:flex;align-items:center;gap:10px;">
+            <div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg, #10b981 0%, #059669 100%);display:flex;align-items:center;justify-content:center;color:white;box-shadow:0 4px 12px rgba(16,185,129,0.35);">
+                <MudIcon Icon="@Icons.Material.Filled.TravelExplore" Size="Size.Medium" />
+            </div>
+            <div>
+                <MudText Typo="Typo.h4" Style="font-weight:800;color:var(--text-1);letter-spacing:-0.02em;line-height:1.2;">Market Intelligence</MudText>
+                <MudText Typo="Typo.body2" Style="color:var(--text-2);font-weight:500;">
+                    Client Whitespace Discovery: Matching Internal ERP Clients with Live MEED Platform Projects
+                </MudText>
+            </div>
+        </div>
+    </div>
+
+    <!-- Country Filter Tabs -->
+    <div style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.7);backdrop-filter:blur(10px);padding:4px;border-radius:14px;border:1px solid rgba(255,255,255,0.45);box-shadow:0 2px 12px rgba(0,0,0,0.04);">
+        <button type="button" @onclick='() => SetCountryFilter("ALL")' style="@GetCountryTabStyle("ALL")">
+            🌐 All Regions
+        </button>
+        <button type="button" @onclick='() => SetCountryFilter("KSA")' style='@GetCountryTabStyle("KSA")'>
+            🇸🇦 Saudi Arabia (KSA)
+        </button>
+        <button type="button" @onclick='() => SetCountryFilter("UAE")' style='@GetCountryTabStyle("UAE")'>
+            🇦🇪 UAE
+        </button>
+        <button type="button" @onclick='() => SetCountryFilter("EGY")' style='@GetCountryTabStyle("EGY")'>
+            🇪🇬 Egypt (EGY)
+        </button>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     KPI STAT CARDS
+     ═══════════════════════════════════════════════════════════ -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:14px;margin-bottom:20px;">
+    
+    <!-- 1. Total Internal Clients -->
+    <div style="background:rgba(255,255,255,0.65);backdrop-filter:blur(8px);border-radius:14px;padding:16px 18px;border:1px solid rgba(255,255,255,0.40);box-shadow:0 4px 16px rgba(0,0,0,0.04);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            <div>
+                <span style="font-size:12px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:0.04em;">Internal Clients</span>
+                <div style="font-size:26px;font-weight:800;color:var(--text-1);margin-top:4px;">
+                    @(_summaryLoading ? "..." : _summary.TotalInternalCustomers.ToString("N0"))
+                </div>
+            </div>
+            <div style="width:36px;height:36px;border-radius:8px;background:rgba(59,130,246,0.12);display:flex;align-items:center;justify-content:center;color:#2563eb;">
+                <MudIcon Icon="@Icons.Material.Filled.Business" Size="Size.Small" />
+            </div>
+        </div>
+        <div style="font-size:12px;color:var(--text-3);margin-top:6px;">In Customer Master Dataset</div>
+    </div>
+
+    <!-- 2. Active Clients Matched on MEED -->
+    <div style="background:rgba(255,255,255,0.65);backdrop-filter:blur(8px);border-radius:14px;padding:16px 18px;border:1px solid rgba(255,255,255,0.40);box-shadow:0 4px 16px rgba(0,0,0,0.04);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            <div>
+                <span style="font-size:12px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:0.04em;">Matched on MEED</span>
+                <div style="font-size:26px;font-weight:800;color:#059669;margin-top:4px;">
+                    @(_summaryLoading ? "..." : _summary.MatchedClients.ToString("N0"))
+                </div>
+            </div>
+            <div style="width:36px;height:36px;border-radius:8px;background:rgba(16,185,129,0.12);display:flex;align-items:center;justify-content:center;color:#059669;">
+                <MudIcon Icon="@Icons.Material.Filled.CheckCircleOutline" Size="Size.Small" />
+            </div>
+        </div>
+        <div style="font-size:12px;color:var(--text-3);margin-top:6px;">Active contractors / developers</div>
+    </div>
+
+    <!-- 3. Unlisted Opportunities (The High-Value Focus) -->
+    <div style="background:linear-gradient(135deg, rgba(239,68,68,0.06) 0%, rgba(220,38,38,0.12) 100%);backdrop-filter:blur(8px);border-radius:14px;padding:16px 18px;border:1px solid rgba(239,68,68,0.25);box-shadow:0 4px 18px rgba(220,38,38,0.08);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            <div>
+                <span style="font-size:12px;font-weight:700;color:#b91c1c;text-transform:uppercase;letter-spacing:0.04em;">Unlisted Opportunities</span>
+                <div style="font-size:26px;font-weight:800;color:#dc2626;margin-top:4px;">
+                    @(_summaryLoading ? "..." : _summary.UnlistedOpportunities.ToString("N0"))
+                </div>
+            </div>
+            <div style="width:36px;height:36px;border-radius:8px;background:rgba(239,68,68,0.15);display:flex;align-items:center;justify-content:center;color:#dc2626;">
+                <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Small" />
+            </div>
+        </div>
+        <div style="font-size:12px;color:#b91c1c;margin-top:6px;font-weight:600;">
+            Across @(_summaryLoading ? "..." : _summary.DistinctUnlistedProjects.ToString("N0")) distinct MEED projects
+        </div>
+    </div>
+
+    <!-- 5. In-Hand ERP Projects -->
+    <div style="background:rgba(255,255,255,0.65);backdrop-filter:blur(8px);border-radius:14px;padding:16px 18px;border:1px solid rgba(255,255,255,0.40);box-shadow:0 4px 16px rgba(0,0,0,0.04);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            <div>
+                <span style="font-size:12px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:0.04em;">In-Hand (ERP)</span>
+                <div style="font-size:26px;font-weight:800;color:#0284c7;margin-top:4px;">
+                    @(_summaryLoading ? "..." : _summary.ListedProjects.ToString("N0"))
+                </div>
+            </div>
+            <div style="width:36px;height:36px;border-radius:8px;background:rgba(2,132,199,0.12);display:flex;align-items:center;justify-content:center;color:#0284c7;">
+                <MudIcon Icon="@Icons.Material.Filled.Inventory" Size="Size.Small" />
+            </div>
+        </div>
+        <div style="font-size:12px;color:var(--text-3);margin-top:6px;">Active internal ERP projects</div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     VIEW MODE TABS & ACTION TOOLBAR
+     ═══════════════════════════════════════════════════════════ -->
+<MudPaper Elevation="0" Style="border-radius:16px;overflow:hidden;background:rgba(255,255,255,0.60);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.45);box-shadow:0 4px 24px rgba(0,0,0,0.06);">
+    
+    <!-- View Switcher -->
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid rgba(0,0,0,0.06);background:rgba(255,255,255,0.40);flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" @onclick='() => SetActiveView("UNLISTED")'
+                    style="@GetViewTabStyle("UNLISTED")">
+                <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-right:6px;"></span>
+                Unlisted Opportunities (@(_summaryLoading ? "..." : _summary.UnlistedOpportunities.ToString("N0")))
+            </button>
+            <button type="button" @onclick='() => SetActiveView("LISTED")'
+                    style="@GetViewTabStyle("LISTED")">
+                <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:6px;"></span>
+                Listed In-Hand (@(_summaryLoading ? "..." : _summary.ListedProjects.ToString("N0")))
+            </button>
+            <button type="button" @onclick='() => SetActiveView("MATRIX")'
+                    style="@GetViewTabStyle("MATRIX")">
+                <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#6366f1;margin-right:6px;"></span>
+                Client Coverage Matrix
+            </button>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;">
+            <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Filled.PictureAsPdf" OnClick="DownloadReportPdfAsync"
+                       Disabled="@_downloadingPdf"
+                       Style="border-radius:8px;text-transform:none;font-weight:700;background:linear-gradient(135deg, #0d9488 0%, #00966D 100%);color:white;box-shadow:0 2px 8px rgba(0,150,109,0.3);">
+                @if (_downloadingPdf)
+                {
+                    <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" Style="color:white;margin-right:6px;" />
+                    <span>Generating PDF...</span>
+                }
+                else
+                {
+                    <span>Download Report</span>
+                }
+            </MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
+                       StartIcon="@Icons.Material.Filled.Download" OnClick="ExportCsvAsync"
+                       Style="border-radius:8px;text-transform:none;font-weight:600;">
+                Export CSV
+            </MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Filled.Refresh" OnClick="RefreshAllAsync"
+                       Style="border-radius:8px;text-transform:none;font-weight:600;">
+                Refresh
+            </MudButton>
+        </div>
+    </div>
+
+    <!-- Search & Filter Controls -->
+    <div style="padding:14px 20px;border-bottom:1px solid rgba(0,0,0,0.06);background:rgba(255,255,255,0.25);display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <div style="width:320px;max-width:100%;">
+            <MudTextField @bind-Value="_search" T="string" Placeholder="Search client or project..."
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="true" DebounceInterval="300"
+                          OnDebounceIntervalElapsed="LoadCurrentViewAsync" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          Style="background:rgba(255,255,255,0.85);border-radius:10px;" />
+        </div>
+
+        @if (_activeView != "MATRIX")
+        {
+            <div style="width:200px;">
+                <MudSelect @bind-Value="_roleFilter" T="string" Label="Stakeholder Role" Variant="Variant.Outlined" Margin="Margin.Dense"
+                           Style="background:rgba(255,255,255,0.85);border-radius:10px;" SelectedValuesChanged="LoadCurrentViewAsync">
+                    <MudSelectItem Value='@("ALL")'>All Roles</MudSelectItem>
+                    <MudSelectItem Value='@("Main Contractor")'>Main Contractor</MudSelectItem>
+                    <MudSelectItem Value='@("Owner")'>Owner / Client</MudSelectItem>
+                    <MudSelectItem Value='@("Consultant")'>Consultant / FEED</MudSelectItem>
+                    <MudSelectItem Value='@("Bidder")'>Bidder</MudSelectItem>
+                    <MudSelectItem Value='@("Subcontractor")'>Subcontractor</MudSelectItem>
+                </MudSelect>
+            </div>
+        }
+        else
+        {
+            <div style="display:flex;align-items:center;gap:6px;color:#0284c7;font-size:12px;font-weight:600;background:rgba(2,132,199,0.08);padding:6px 12px;border-radius:8px;">
+                <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" />
+                <span>Tip: Click any client row or badge to drill down into their exact unlisted vs. in-hand projects.</span>
+            </div>
+        }
+
+        <div style="margin-left:auto;color:var(--text-3);font-size:13px;font-weight:600;">
+            @if (!_loading)
+            {
+                <span>Total: @_totalRecords.ToString("N0") records (Page @_page of @_totalPages)</span>
+            }
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         DATA GRIDS
+         ═══════════════════════════════════════════════════════════ -->
+    @if (_loading)
+    {
+        <div style="padding:60px;text-align:center;">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+            <MudText Style="margin-top:16px;color:var(--text-2);font-weight:600;">Analyzing client project data...</MudText>
+        </div>
+    }
+    else if (_activeView == "MATRIX")
+    {
+        <!-- VIEW: CLIENT COVERAGE MATRIX -->
+        <MudTable Items="_matrixItems" Dense="true" Hover="true" FixedHeader="true"
+                  Height="calc(100vh - 420px)" Style="background:transparent !important;">
+            <HeaderContent>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;color:#334155;background:#f1f5f9 !important;white-space:nowrap;">Customer Code</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;color:#334155;background:#f1f5f9 !important;white-space:nowrap;">Customer / Client Name</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;color:#334155;background:#f1f5f9 !important;white-space:nowrap;">Country</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;color:#334155;background:#f1f5f9 !important;text-align:center;white-space:nowrap;">MEED Projects</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;color:#b91c1c;background:#fee2e2 !important;text-align:center;white-space:nowrap;">Unlisted (Missing)</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;color:#047857;background:#d1fae5 !important;text-align:center;white-space:nowrap;">In-Hand (ERP)</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;color:#334155;background:#f1f5f9 !important;text-align:center;white-space:nowrap;">Action</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd Style="font-weight:700;color:var(--text-1);font-family:monospace;cursor:pointer;" @onclick="() => OpenClientDetailAsync(context.CustomerCode, 0)">
+                    @context.CustomerCode
+                </MudTd>
+                <MudTd Style="font-weight:700;color:var(--text-1);cursor:pointer;" @onclick="() => OpenClientDetailAsync(context.CustomerCode, 0)">
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <span>@context.CustomerName</span>
+                        <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Style="font-size:14px;color:#0284c7;opacity:0.7;" />
+                    </div>
+                </MudTd>
+                <MudTd>
+                    <span style="@GetCountryBadgeStyle(context.Country)">@context.Country</span>
+                </MudTd>
+                <MudTd Style="text-align:center;font-weight:700;">@context.TotalMeedProjects</MudTd>
+                <MudTd Style="text-align:center;cursor:pointer;" @onclick="() => OpenClientDetailAsync(context.CustomerCode, 0)">
+                    <span style="display:inline-block;padding:3px 12px;border-radius:12px;background:#fee2e2;color:#b91c1c;font-weight:800;font-size:12px;box-shadow:0 1px 3px rgba(239,68,68,0.2);cursor:pointer;" title="Click to view Unlisted Projects">
+                        @context.UnlistedProjects 🔍
+                    </span>
+                </MudTd>
+                <MudTd Style="text-align:center;cursor:pointer;" @onclick="() => OpenClientDetailAsync(context.CustomerCode, 1)">
+                    <span style="display:inline-block;padding:3px 12px;border-radius:12px;background:#d1fae5;color:#065f46;font-weight:800;font-size:12px;box-shadow:0 1px 3px rgba(16,185,129,0.2);cursor:pointer;" title="Click to view @context.InternalProjectCount In-Hand Projects in ERP">
+                        @context.InternalProjectCount 🔍
+                    </span>
+                </MudTd>
+                <MudTd Style="text-align:center;">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.Search"
+                               OnClick="() => OpenClientDetailAsync(context.CustomerCode, 0)"
+                               Style="border-radius:8px;text-transform:none;font-size:11px;font-weight:700;padding:2px 8px;">
+                        Explore
+                    </MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+    else
+    {
+        <!-- VIEW: UNLISTED OR LISTED PROJECTS -->
+        <MudTable Items="_projectItems" Dense="true" Hover="true" FixedHeader="true"
+                  Height="calc(100vh - 420px)" Style="background:transparent !important;">
+            <HeaderContent>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;color:#334155;background:#f1f5f9 !important;white-space:nowrap;">Our Client (Internal)</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;color:#334155;background:#f1f5f9 !important;white-space:nowrap;">Role on MEED</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;color:#334155;background:#f1f5f9 !important;white-space:nowrap;">MEED Project Name & ID</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;color:#334155;background:#f1f5f9 !important;white-space:nowrap;">Location</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;color:#334155;background:#f1f5f9 !important;white-space:nowrap;">Stage / Status</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;color:#334155;background:#f1f5f9 !important;text-align:center;white-space:nowrap;">Action</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <!-- Client -->
+                <MudTd Style="cursor:pointer;" @onclick="() => OpenClientDetailAsync(context.CustomerCode, context.IsListed ? 1 : 0)">
+                    <div style="font-weight:700;color:var(--text-1);font-size:13px;">@context.CustomerName</div>
+                    <div style="font-size:11px;color:var(--text-3);font-family:monospace;">
+                        Code: @context.CustomerCode
+                        <span style="@GetCountryBadgeStyle(context.Country);margin-left:4px;">@context.Country</span>
+                    </div>
+                </MudTd>
+
+                <!-- Role on MEED -->
+                <MudTd>
+                    <span style="@GetRoleBadgeStyle(context.RoleCategory)">
+                        @(string.IsNullOrWhiteSpace(context.RoleCategory) ? "Stakeholder" : context.RoleCategory)
+                    </span>
+                    @if (!string.IsNullOrWhiteSpace(context.ContactPerson) || !string.IsNullOrWhiteSpace(context.Phone))
+                    {
+                        <div style="font-size:11px;color:var(--text-3);margin-top:3px;">
+                            @(context.ContactPerson ?? "") @(context.Phone != null ? $"📞 {context.Phone}" : "")
+                        </div>
+                    }
+                </MudTd>
+
+                <!-- Project Name & ID -->
+                <MudTd>
+                    <div style="font-weight:700;color:#0f172a;font-size:13px;">
+                        @context.ProjectName
+                    </div>
+                    <div style="font-size:11px;color:var(--text-3);margin-top:2px;">
+                        ID: <span style="font-family:monospace;font-weight:600;">#@context.MeedProjectId</span>
+                        @if (!string.IsNullOrWhiteSpace(context.MeedUrl))
+                        {
+                            <a href="@context.MeedUrl" target="_blank" style="margin-left:6px;color:#2563eb;text-decoration:none;font-weight:600;">
+                                View on MEED ↗
+                            </a>
+                        }
+                    </div>
+                </MudTd>
+
+                <!-- Location -->
+                <MudTd>
+                    <div style="font-size:12px;font-weight:600;color:var(--text-2);">
+                        @(string.IsNullOrWhiteSpace(context.CityTown) ? context.Country : context.CityTown)
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(context.LocationData))
+                    {
+                        <div style="font-size:11px;color:var(--text-3);">@context.LocationData</div>
+                    }
+                </MudTd>
+
+                <!-- Stage / Status -->
+                <MudTd>
+                    <div style="font-size:12px;font-weight:600;color:var(--text-1);">@(context.Stage ?? "Active")</div>
+                    <div style="font-size:11px;color:var(--text-3);">@(context.Status ?? "")</div>
+                </MudTd>
+
+                <!-- Action Button -->
+                <MudTd Style="text-align:center;">
+                    @if (!context.IsListed)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.PersonAdd"
+                                   OnClick="@(() => HandleConvertToLeadAsync(context))"
+                                   Style="border-radius:8px;text-transform:none;font-size:11px;font-weight:700;padding:3px 8px;">
+                            Add to CRM
+                        </MudButton>
+                    }
+                    else
+                    {
+                        <span style="display:inline-block;padding:3px 8px;border-radius:8px;background:#d1fae5;color:#065f46;font-size:11px;font-weight:700;">
+                            ✓ In-Hand
+                        </span>
+                    }
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+
+    <!-- Pagination Controls -->
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid rgba(0,0,0,0.06);background:rgba(255,255,255,0.35);">
+        <div style="font-size:13px;color:var(--text-3);">
+            Showing @((_page - 1) * _pageSize + 1) - @(Math.Min(_page * _pageSize, _totalRecords)) of @_totalRecords
+        </div>
+
+        <div style="display:flex;align-items:center;gap:6px;">
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Disabled="@(_page <= 1)"
+                           OnClick="PrevPageAsync" Size="Size.Small" />
+            <span style="font-size:13px;font-weight:700;color:var(--text-1);padding:0 8px;">
+                Page @_page of @_totalPages
+            </span>
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Disabled="@(_page >= _totalPages)"
+                           OnClick="NextPageAsync" Size="Size.Small" />
+        </div>
+    </div>
+</MudPaper>
+
+<!-- ═══════════════════════════════════════════════════════════
+     CLIENT PROJECT BREAKDOWN MODAL (ON CLICK OF MATRIX ROW)
+     ═══════════════════════════════════════════════════════════ -->
+@if (_showClientModal && _selectedClientDetail != null)
+{
+    <div style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,0.70);backdrop-filter:blur(6px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;">
+        <div style="background:white;border-radius:20px;width:1150px;max-width:96vw;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 25px 50px -12px rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.3);">
+            
+            <!-- Modal Header -->
+            <div style="padding:18px 24px;background:linear-gradient(135deg, rgba(240,253,244,0.95) 0%, rgba(220,252,231,0.92) 100%);backdrop-filter:blur(10px);border-bottom:1px solid rgba(16,185,129,0.25);display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                <div style="display:flex;align-items:center;gap:14px;">
+                    <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg, #059669 0%, #047857 100%);display:flex;align-items:center;justify-content:center;color:white;box-shadow:0 4px 12px rgba(5,150,105,0.25);">
+                        <MudIcon Icon="@Icons.Material.Filled.Apartment" Size="Size.Medium" />
+                    </div>
+                    <div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <h2 style="font-size:1.25rem;font-weight:800;margin:0;color:#065f46;">@_selectedClientDetail.CustomerName</h2>
+                            <span style="font-family:monospace;font-size:12px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.30);padding:2px 8px;border-radius:6px;color:#047857;font-weight:700;">Code: @_selectedClientDetail.CustomerCode</span>
+                            <span style="@GetCountryBadgeStyle(_selectedClientDetail.Country)">@_selectedClientDetail.Country</span>
+                        </div>
+                        <div style="font-size:13px;color:#047857;margin-top:3px;font-weight:500;">
+                            Client Project Comparison: Live MEED Platform vs. Internal ERP Dataset
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:12px;">
+                    <button type="button" @onclick="CloseClientModal" style="background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.25);color:#065f46;width:34px;height:34px;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Sub-Tabs -->
+            <div style="display:flex;align-items:center;gap:10px;padding:12px 24px;background:#f8fafc;border-bottom:1px solid #e2e8f0;flex-wrap:wrap;">
+                <button type="button" @onclick="() => _modalActiveTab = 0"
+                        style="@(_modalActiveTab == 0 ? "padding:8px 18px;border-radius:10px;border:none;background:#ef4444;color:white;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 2px 8px rgba(239,68,68,0.3);" : "padding:8px 18px;border-radius:10px;border:1px solid #e2e8f0;background:white;color:#64748b;font-weight:600;font-size:13px;cursor:pointer;")">
+                    🔴 Unlisted Opportunities (@_selectedClientDetail.UnlistedProjects.Count)
+                </button>
+
+                <button type="button" @onclick="() => _modalActiveTab = 1"
+                        style="@(_modalActiveTab == 1 ? "padding:8px 18px;border-radius:10px;border:none;background:#10b981;color:white;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 2px 8px rgba(16,185,129,0.3);" : "padding:8px 18px;border-radius:10px;border:1px solid #e2e8f0;background:white;color:#64748b;font-weight:600;font-size:13px;cursor:pointer;")">
+                    🟢 In-Hand with Us (ERP: @_selectedClientDetail.InternalProjects.Count)
+                </button>
+
+                <button type="button" @onclick="() => _modalActiveTab = 2"
+                        style="@(_modalActiveTab == 2 ? "padding:8px 18px;border-radius:10px;border:none;background:#6366f1;color:white;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 2px 8px rgba(99,102,241,0.3);" : "padding:8px 18px;border-radius:10px;border:1px solid #e2e8f0;background:white;color:#64748b;font-weight:600;font-size:13px;cursor:pointer;")">
+                    🌐 Matched MEED Counterparts (@_selectedClientDetail.ListedProjects.Count)
+                </button>
+            </div>
+
+            <!-- Modal Body Content -->
+            <div style="flex:1;overflow-y:auto;padding:20px 24px;">
+                @if (_modalLoading)
+                {
+                    <div style="padding:60px;text-align:center;">
+                        <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+                        <MudText Style="margin-top:16px;color:#64748b;font-weight:600;">Loading project breakdown...</MudText>
+                    </div>
+                }
+                else if (_modalActiveTab == 0)
+                {
+                    <!-- TAB 0: UNLISTED MEED OPPORTUNITIES -->
+                    <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px 16px;margin-bottom:16px;color:#991b1b;font-size:13px;display:flex;align-items:center;gap:10px;">
+                        <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Small" Color="Color.Error" />
+                        <div>
+                            <strong>Commercial Whitespace Opportunity:</strong> These <strong>@_selectedClientDetail.UnlistedProjects.Count projects</strong> are actively executing on MEED with <strong>@_selectedClientDetail.CustomerName</strong>, but our company has <u>NO project listing</u> with them.
+                        </div>
+                    </div>
+
+                    @if (_selectedClientDetail.UnlistedProjects.Count == 0)
+                    {
+                        <div style="text-align:center;padding:40px;color:#64748b;">
+                            No unlisted projects found for this client.
+                        </div>
+                    }
+                    else
+                    {
+                        <MudTable Items="_selectedClientDetail.UnlistedProjects" Dense="true" Hover="true" FixedHeader="true" Height="calc(90vh - 280px)">
+                            <HeaderContent>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;white-space:nowrap;">MEED ID</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;white-space:nowrap;">MEED Project Name</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;white-space:nowrap;">Role on MEED</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;white-space:nowrap;">City / Location</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;white-space:nowrap;">Stage</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;text-align:center;white-space:nowrap;">Action</MudTh>
+                            </HeaderContent>
+                            <RowTemplate Context="p">
+                                <MudTd Style="font-family:monospace;font-weight:700;">#@p.MeedProjectId</MudTd>
+                                <MudTd>
+                                    <div style="font-weight:700;color:#0f172a;font-size:13px;">@p.ProjectName</div>
+                                    @if (!string.IsNullOrWhiteSpace(p.MeedUrl))
+                                    {
+                                        <a href="@p.MeedUrl" target="_blank" style="color:#2563eb;font-size:11px;text-decoration:none;font-weight:600;">
+                                            Open on MEED ↗
+                                        </a>
+                                    }
+                                </MudTd>
+                                <MudTd>
+                                    <span style="@GetRoleBadgeStyle(p.RoleCategory)">@p.RoleCategory</span>
+                                    @if (!string.IsNullOrWhiteSpace(p.ContactPerson) || !string.IsNullOrWhiteSpace(p.Phone))
+                                    {
+                                        <div style="font-size:11px;color:#64748b;margin-top:2px;">
+                                            @(p.ContactPerson ?? "") @(p.Phone != null ? $"📞 {p.Phone}" : "")
+                                        </div>
+                                    }
+                                </MudTd>
+                                <MudTd Style="font-size:12px;color:#475569;">
+                                    @(p.CityTown ?? p.Country)
+                                </MudTd>
+                                <MudTd Style="font-size:12px;color:#334155;">
+                                    @(p.Stage ?? p.Status ?? "Active")
+                                </MudTd>
+                                <MudTd Style="text-align:center;">
+                                    <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small"
+                                               StartIcon="@Icons.Material.Filled.PersonAdd"
+                                               OnClick="@(() => HandleConvertToLeadAsync(p))"
+                                               Style="border-radius:6px;text-transform:none;font-size:11px;font-weight:700;padding:2px 8px;">
+                                        Add to CRM
+                                    </MudButton>
+                                </MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    }
+                }
+                else if (_modalActiveTab == 1)
+                {
+                    <!-- TAB 1: IN-HAND / LISTED INTERNAL PROJECTS -->
+                    <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:12px 16px;margin-bottom:16px;color:#065f46;font-size:13px;display:flex;align-items:center;gap:10px;">
+                        <MudIcon Icon="@Icons.Material.Filled.CheckCircleOutline" Size="Size.Small" Color="Color.Success" />
+                        <div>
+                            <strong>Active In-Hand Records:</strong> These <strong>@_selectedClientDetail.InternalProjects.Count projects</strong> are registered in our internal ERP / Customer dataset for <strong>@_selectedClientDetail.CustomerName</strong>. (Tracked by concrete volume <strong>m³</strong> and delivery schedule).
+                        </div>
+                    </div>
+
+                    @if (_selectedClientDetail.InternalProjects.Count == 0)
+                    {
+                        <div style="text-align:center;padding:40px;color:#64748b;">
+                            No internal project records found for this client.
+                        </div>
+                    }
+                    else
+                    {
+                        <MudTable Items="_selectedClientDetail.InternalProjects" Dense="true" Hover="true" FixedHeader="true" Height="calc(90vh - 280px)">
+                            <HeaderContent>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;">Project Code</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;">Internal Project Name</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;">Location</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;text-align:right;">Total Qty (m³)</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;">Start Date</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;">Sales Person</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;">Enquiry Type</MudTh>
+                            </HeaderContent>
+                            <RowTemplate Context="ip">
+                                <MudTd Style="font-family:monospace;font-weight:700;color:#0284c7;">@ip.ProjectCode</MudTd>
+                                <MudTd Style="font-weight:700;color:#0f172a;font-size:13px;">@ip.ProjectName</MudTd>
+                                <MudTd Style="font-size:12px;color:#475569;">@(ip.ProjectLocation ?? ip.MainSupplyLocation ?? "—")</MudTd>
+                                <MudTd Style="text-align:right;font-weight:800;color:#047857;font-size:13px;">
+                                    @(ip.TotalProjectQty.HasValue ? ip.TotalProjectQty.Value.ToString("N0") + " m³" : "—")
+                                </MudTd>
+                                <MudTd Style="font-size:12px;color:#475569;">
+                                    @(ip.StartDate.HasValue ? ip.StartDate.Value.ToString("dd/MM/yyyy") : "—")
+                                </MudTd>
+                                <MudTd Style="font-size:12px;color:#334155;">@(ip.SalesPerson ?? "—")</MudTd>
+                                <MudTd Style="font-size:12px;color:#64748b;">@(ip.EnquiryType ?? "—")</MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    }
+                }
+                else
+                {
+                    <!-- TAB 2: MATCHED MEED PROJECTS -->
+                    <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:12px;padding:12px 16px;margin-bottom:16px;color:#5b21b6;font-size:13px;display:flex;align-items:center;gap:10px;">
+                        <MudIcon Icon="@Icons.Material.Filled.SyncAlt" Size="Size.Small" Style="color:#7c3aed;" />
+                        <div>
+                            <strong>MEED Cross-Reference:</strong> These <strong>@_selectedClientDetail.ListedProjects.Count MEED projects</strong> correspond to projects already listed in our internal ERP.
+                        </div>
+                    </div>
+
+                    @if (_selectedClientDetail.ListedProjects.Count == 0)
+                    {
+                        <div style="text-align:center;padding:40px;color:#64748b;">
+                            No overlapping MEED projects found.
+                        </div>
+                    }
+                    else
+                    {
+                        <MudTable Items="_selectedClientDetail.ListedProjects" Dense="true" Hover="true" FixedHeader="true" Height="calc(90vh - 280px)">
+                            <HeaderContent>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;white-space:nowrap;">MEED ID</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;white-space:nowrap;">MEED Project Name</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;white-space:nowrap;">Role on MEED</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;white-space:nowrap;">Location</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;white-space:nowrap;">Stage</MudTh>
+                                <MudTh Style="font-weight:800;font-size:11px;text-transform:uppercase;text-align:center;white-space:nowrap;">Status</MudTh>
+                            </HeaderContent>
+                            <RowTemplate Context="p">
+                                <MudTd Style="font-family:monospace;font-weight:700;">#@p.MeedProjectId</MudTd>
+                                <MudTd>
+                                    <div style="font-weight:700;color:#0f172a;font-size:13px;">@p.ProjectName</div>
+                                    @if (!string.IsNullOrWhiteSpace(p.MeedUrl))
+                                    {
+                                        <a href="@p.MeedUrl" target="_blank" style="color:#2563eb;font-size:11px;text-decoration:none;font-weight:600;">
+                                            Open on MEED ↗
+                                        </a>
+                                    }
+                                </MudTd>
+                                <MudTd>
+                                    <span style="@GetRoleBadgeStyle(p.RoleCategory)">@p.RoleCategory</span>
+                                </MudTd>
+                                <MudTd Style="font-size:12px;color:#475569;">@(p.CityTown ?? p.Country)</MudTd>
+                                <MudTd Style="font-size:12px;color:#334155;">@(p.Stage ?? "Active")</MudTd>
+                                <MudTd Style="text-align:center;">
+                                    <span style="display:inline-block;padding:2px 8px;border-radius:6px;background:#d1fae5;color:#065f46;font-size:11px;font-weight:700;">
+                                        ✓ In-Hand
+                                    </span>
+                                </MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    }
+                }
+            </div>
+
+            <!-- Modal Footer -->
+            <div style="padding:14px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;">
+                <div style="font-size:13px;color:#64748b;">
+                    Customer: <strong style="color:#0f172a;">@_selectedClientDetail.CustomerName</strong> (<span style="font-family:monospace;">@_selectedClientDetail.CustomerCode</span>)
+                </div>
+                <MudButton Variant="Variant.Filled" Color="Color.Default" OnClick="CloseClientModal" Style="text-transform:none;border-radius:8px;font-weight:600;">
+                    Close
+                </MudButton>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string _selectedCountry = "ALL";
+    private string _activeView = "UNLISTED"; // UNLISTED, LISTED, MATRIX
+    private string? _search;
+    private string _roleFilter = "ALL";
+    private int _page = 1;
+    private int _pageSize = 25;
+    private int _totalRecords = 0;
+    private int _totalPages => _pageSize > 0 ? (int)Math.Ceiling((double)_totalRecords / _pageSize) : 1;
+
+    private bool _loading = true;
+    private bool _summaryLoading = true;
+
+    private MarketIntelligenceSummaryDto _summary = new();
+    private List<MarketIntelligenceProjectDto> _projectItems = new();
+    private List<MarketIntelligenceClientMatrixDto> _matrixItems = new();
+
+    // Client Drill-down Modal State
+    private bool _showClientModal = false;
+    private bool _modalLoading = false;
+    private int _modalActiveTab = 0; // 0: Unlisted, 1: In-Hand ERP, 2: Matched MEED
+    private ClientProjectsDetailDto? _selectedClientDetail;
+
+    protected override async Task OnInitializedAsync()
+    {
+        CountryState.OnCountryChanged += HandleGlobalCountryChanged;
+        
+        var globalNorm = CountryState.NormalizedCountry;
+        if (!string.IsNullOrWhiteSpace(globalNorm))
+        {
+            _selectedCountry = globalNorm switch
+            {
+                "SA" => "KSA",
+                "AE" => "UAE",
+                "EG" => "EGY",
+                _ => "ALL"
+            };
+        }
+
+        await RefreshAllAsync();
+    }
+
+    private void HandleGlobalCountryChanged()
+    {
+        var globalNorm = CountryState.NormalizedCountry;
+        var mapped = globalNorm switch
+        {
+            "SA" => "KSA",
+            "AE" => "UAE",
+            "EG" => "EGY",
+            _ => "ALL"
+        };
+        if (_selectedCountry != mapped)
+        {
+            _selectedCountry = mapped;
+            _ = InvokeAsync(async () =>
+            {
+                _page = 1;
+                await RefreshAllAsync();
+                StateHasChanged();
+            });
+        }
+    }
+
+    public void Dispose()
+    {
+        CountryState.OnCountryChanged -= HandleGlobalCountryChanged;
+    }
+
+    private async Task RefreshAllAsync()
+    {
+        _summaryLoading = true;
+        StateHasChanged();
+
+        _summary = await MarketSvc.GetSummaryAsync(_selectedCountry) ?? new();
+        _summaryLoading = false;
+
+        await LoadCurrentViewAsync();
+    }
+
+    private async Task LoadCurrentViewAsync()
+    {
+        _loading = true;
+        StateHasChanged();
+
+        if (_activeView == "MATRIX")
+        {
+            var paged = await MarketSvc.GetClientMatrixAsync(_selectedCountry, _search, _page, _pageSize);
+            _matrixItems = paged.Items;
+            _totalRecords = paged.TotalCount;
+        }
+        else
+        {
+            bool isListed = _activeView == "LISTED";
+            var paged = await MarketSvc.GetProjectsAsync(_selectedCountry, isListed, _roleFilter, _search, _page, _pageSize);
+            _projectItems = paged.Items;
+            _totalRecords = paged.TotalCount;
+        }
+
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private async Task SetCountryFilter(string country)
+    {
+        _selectedCountry = country;
+        _page = 1;
+        await RefreshAllAsync();
+    }
+
+    private async Task SetActiveView(string view)
+    {
+        _activeView = view;
+        _page = 1;
+        await LoadCurrentViewAsync();
+    }
+
+    private async Task PrevPageAsync()
+    {
+        if (_page > 1)
+        {
+            _page--;
+            await LoadCurrentViewAsync();
+        }
+    }
+
+    private async Task NextPageAsync()
+    {
+        if (_page < _totalPages)
+        {
+            _page++;
+            await LoadCurrentViewAsync();
+        }
+    }
+
+    private async Task OpenClientDetailAsync(string customerCode, int defaultTab = 0)
+    {
+        _modalActiveTab = defaultTab;
+        _showClientModal = true;
+        _modalLoading = true;
+        StateHasChanged();
+
+        _selectedClientDetail = await MarketSvc.GetClientProjectsDetailAsync(customerCode);
+        _modalLoading = false;
+        StateHasChanged();
+    }
+
+    private void CloseClientModal()
+    {
+        _showClientModal = false;
+        _selectedClientDetail = null;
+    }
+
+    private async Task HandleConvertToLeadAsync(MarketIntelligenceProjectDto item)
+    {
+        var success = await MarketSvc.ConvertToCrmLeadAsync(item.MeedProjectId, item.CustomerCode);
+        if (success)
+        {
+            Snackbar.Add($"Project #{item.MeedProjectId} successfully added to CRM Leads!", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add($"Project #{item.MeedProjectId} could not be added to CRM.", Severity.Warning);
+        }
+    }
+
+    private async Task ExportCsvAsync()
+    {
+        try
+        {
+            bool isListed = _activeView == "LISTED";
+            var items = await MarketSvc.GetProjectsForExportAsync(_selectedCountry, isListed, _roleFilter, _search);
+            
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("CustomerCode,CustomerName,MeedCompanyName,Country,MeedProjectId,ProjectName,CityTown,NetValue_SAR_M,RoleCategory,Stage,Status,MeedUrl");
+
+            foreach (var p in items)
+            {
+                sb.AppendLine($"\"{EscapeCsv(p.CustomerCode)}\",\"{EscapeCsv(p.CustomerName)}\",\"{EscapeCsv(p.MeedCompanyName)}\",\"{p.Country}\",{p.MeedProjectId},\"{EscapeCsv(p.ProjectName)}\",\"{EscapeCsv(p.CityTown ?? "")}\",{p.NetValue?.ToString("F1") ?? ""},\"{EscapeCsv(p.RoleCategory ?? "")}\",\"{EscapeCsv(p.Stage ?? "")}\",\"{EscapeCsv(p.Status ?? "")}\",\"{p.MeedUrl ?? ""}\"");
+            }
+
+            var bytes = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
+            var base64 = Convert.ToBase64String(bytes);
+            var filename = $"Market_Intelligence_{_selectedCountry}_{_activeView}_{DateTime.Now:yyyyMMdd}.csv";
+
+            await JS.InvokeVoidAsync("eval", $@"
+                var a = document.createElement('a');
+                a.href = 'data:text/csv;base64,{base64}';
+                a.download = '{filename}';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            ");
+
+            Snackbar.Add($"Exported {items.Count} records to {filename}", Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Export failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private bool _downloadingPdf = false;
+
+    private async Task DownloadReportPdfAsync()
+    {
+        try
+        {
+            _downloadingPdf = true;
+            StateHasChanged();
+            Snackbar.Add("Generating Market Intelligence Report PDF with latest data...", Severity.Info);
+
+            await Api.EnsureAuthenticatedAsync();
+            var client = Api.CreateAuthorized();
+            
+            var targetYear = DateTime.UtcNow.Year;
+            var response = await client.GetAsync($"api/reports/market-intelligence/{targetYear}/pdf");
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorText = await response.Content.ReadAsStringAsync();
+                Snackbar.Add($"Report generation failed: {response.StatusCode} {errorText}", Severity.Error);
+                return;
+            }
+
+            var pdfBytes = await response.Content.ReadAsByteArrayAsync();
+            var base64 = Convert.ToBase64String(pdfBytes);
+            var filename = $"Market_Intelligence_Report_{targetYear}.pdf";
+
+            await JS.InvokeVoidAsync("eval", $@"
+                (() => {{
+                    var a = document.createElement('a');
+                    a.href = 'data:application/pdf;base64,{base64}';
+                    a.download = '{filename}';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }})()
+            ");
+
+            Snackbar.Add($"Market Intelligence Report downloaded ({pdfBytes.Length / 1024:N0} KB)", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Download failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _downloadingPdf = false;
+            StateHasChanged();
+        }
+    }
+
+    private static string EscapeCsv(string v) => (v ?? "").Replace("\"", "\"\"");
+
+    private static string FormatCurrency(decimal? valM)
+    {
+        if (!valM.HasValue || valM <= 0) return "—";
+        var v = valM.Value;
+        if (v >= 1000m)
+            return $"{v / 1000m:N1}B SAR";
+        if (v >= 1m)
+            return $"{v:N1}M SAR";
+        return $"{v * 1000m:N0}K SAR";
+    }
+
+    private static string FormatCurrencyNumber(decimal valM)
+    {
+        if (valM >= 1000m)
+            return $"{valM / 1000m:N1}B";
+        if (valM >= 1m)
+            return $"{valM:N1}M";
+        return $"{valM * 1000m:N0}K";
+    }
+
+    private string GetCountryTabStyle(string country)
+    {
+        bool isSelected = _selectedCountry == country;
+        if (isSelected)
+        {
+            return "padding:6px 14px;border-radius:10px;border:none;font-weight:700;font-size:13px;cursor:pointer;background:#059669;color:white;box-shadow:0 2px 8px rgba(5,150,105,0.35);transition:all 0.2s;";
+        }
+        return "padding:6px 14px;border-radius:10px;border:none;font-weight:600;font-size:13px;cursor:pointer;background:transparent;color:var(--text-2);transition:all 0.2s;";
+    }
+
+    private string GetViewTabStyle(string view)
+    {
+        bool isSelected = _activeView == view;
+        if (isSelected)
+        {
+            return "padding:7px 16px;border-radius:10px;border:none;font-weight:700;font-size:13px;cursor:pointer;background:#0f172a;color:white;box-shadow:0 2px 8px rgba(15,23,42,0.25);";
+        }
+        return "padding:7px 16px;border-radius:10px;border:none;font-weight:600;font-size:13px;cursor:pointer;background:rgba(255,255,255,0.6);color:var(--text-2);border:1px solid rgba(0,0,0,0.06);";
+    }
+
+    private static string GetCountryBadgeStyle(string country)
+    {
+        return country switch
+        {
+            "KSA" => "display:inline-block;padding:2px 8px;border-radius:6px;background:#DEF3E8;color:#14532d;font-weight:700;font-size:11px;",
+            "UAE" => "display:inline-block;padding:2px 8px;border-radius:6px;background:#e0f2fe;color:#0369a1;font-weight:700;font-size:11px;",
+            "EGY" => "display:inline-block;padding:2px 8px;border-radius:6px;background:#fef3c7;color:#92400e;font-weight:700;font-size:11px;",
+            _ => "display:inline-block;padding:2px 8px;border-radius:6px;background:#f1f5f9;color:#475569;font-weight:700;font-size:11px;"
+        };
+    }
+
+    private static string GetRoleBadgeStyle(string? role)
+    {
+        var r = (role ?? "").ToLower();
+        if (r.Contains("contractor"))
+            return "display:inline-block;padding:3px 8px;border-radius:8px;background:#e0f2fe;color:#0284c7;font-weight:700;font-size:11px;";
+        if (r.Contains("owner") || r.Contains("client"))
+            return "display:inline-block;padding:3px 8px;border-radius:8px;background:#f3e8ff;color:#7c3aed;font-weight:700;font-size:11px;";
+        if (r.Contains("bidder"))
+            return "display:inline-block;padding:3px 8px;border-radius:8px;background:#ffedd5;color:#c2410c;font-weight:700;font-size:11px;";
+        return "display:inline-block;padding:3px 8px;border-radius:8px;background:#f1f5f9;color:#475569;font-weight:700;font-size:11px;";
+    }
+}

@@ -1,0 +1,10 @@
+@page "/home"
+@inject NavigationManager Nav
+@inject AuthStateService Auth
+
+@code {
+    protected override void OnInitialized()
+    {
+        Nav.NavigateTo(Auth.IsAuthenticated ? "dashboard" : "login");
+    }
+}

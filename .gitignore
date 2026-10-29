@@ -1,0 +1,69 @@
+# =====================================================================
+# GREEN CONCRETE MONOREPO .GITIGNORE
+# =====================================================================
+
+# Build outputs
+[Bb]in/
+[Oo]bj/
+[Pp]ublish/
+[Ll]og/
+[Ll]ogs/
+[Tt]est[Rr]esults/
+*.dll
+*.pdb
+*.exe
+!*.bat
+!*.cmd
+!*.ps1
+
+# Visual Studio & IDEs
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Database & Archives
+*.mdf
+*.ldf
+*.bak
+*.zip
+*.7z
+*.rar
+*.tar.gz
+
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+ENV/
+*.egg-info/
+.pytest_cache/
+
+# Chrome Profiles & Scraper Scratch
+**/ChromeProfiles/
+**/test_chrome_profile/
+**/User Data/
+**/Default/Cache/
+*.crdownload
+
+# OS files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# Runtime Uploads & Call Recordings
+**/wwwroot/uploads/*
+!**/wwwroot/uploads/.gitkeep
+**/wwwroot/audio/caller_turn_*.wav
+**/wwwroot/audio/last_caller_voice.wav
+
+**/ChromeProfile_*/
+**/Profile_*/

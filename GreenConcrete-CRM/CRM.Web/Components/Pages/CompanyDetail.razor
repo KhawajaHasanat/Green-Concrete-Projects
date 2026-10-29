@@ -1,0 +1,388 @@
+@page "/companies/{Id:int}"
+@rendermode InteractiveServer
+@inject CompanyApiService CompanyApi
+@inject NavigationManager Nav
+@inject AuthStateService Auth
+@inject ISnackbar Snackbar
+@inject WhatsAppService WhatsAppSvc
+@using CRM.Shared.Enums
+@using CRM.Shared.Utils
+@using CRM.Web.Services
+@using CRM.Web.Modules.Telephony
+
+<PageTitle>@(_company != null ? $"{_company.Name} — Company Details" : "Company Details")</PageTitle>
+
+<div class="page-container" style="max-width:1400px;margin:0 auto;padding:24px 16px;">
+
+    <!-- TOP BREADCRUMB & BACK BUTTON -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Color="Color.Default"
+                   OnClick="@(() => Nav.NavigateTo("companies"))"
+                   Style="text-transform:none;font-weight:700;color:var(--text-2);">
+            Back to Companies
+        </MudButton>
+    </div>
+
+    @if (_loading)
+    {
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:350px;gap:16px;">
+            <MudProgressCircular Color="Color.Success" Indeterminate="true" Size="Size.Large" />
+            <span style="color:var(--text-3);font-size:14px;font-weight:600;">Loading company profile...</span>
+        </div>
+    }
+    else if (_company == null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Style="border-radius:12px;">
+            Company profile not found or unable to load details.
+        </MudAlert>
+    }
+    else
+    {
+        <!-- COMPANY HEADER BANNER -->
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:24px;padding:20px 24px;background:var(--bg-card);border:1px solid var(--border-1);border-radius:16px;box-shadow:var(--shadow-card);">
+            <div style="display:flex;align-items:center;gap:16px;">
+                <div style="width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg, #10b981, #059669);display:flex;align-items:center;justify-content:center;color:#ffffff;font-size:24px;font-weight:800;flex-shrink:0;box-shadow:0 4px 12px rgba(16,185,129,0.3);">
+                    @(!string.IsNullOrWhiteSpace(_company.Name) ? _company.Name[0].ToString().ToUpper() : "C")
+                </div>
+                <div>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <span style="font-size:20px;font-weight:800;color:var(--text-1);line-height:1.2;">
+                            @_company.Name
+                        </span>
+                        @{
+                            var badge = GetCountryBadgeInfo(_company.Country, _company.City);
+                        }
+                        <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:6px;font-size:11.5px;font-weight:700;@badge.Style">
+                            <span>@badge.Flag</span>
+                            <span>@badge.Code</span>
+                        </span>
+                        <span style="display:inline-block;padding:3px 10px;border-radius:6px;font-size:11.5px;font-weight:700;background:rgba(59,130,246,0.12);color:#2563eb;border:1px solid rgba(59,130,246,0.25);">
+                            @(_company.Industry ?? "Contractor / Developer")
+                        </span>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-2);margin-top:4px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                        <span>Company ID: #@_company.Id</span>
+                        <span>•</span>
+                        <span>Projects: @_company.Projects.Count</span>
+                        <span>•</span>
+                        <span>Contacts: @_company.Contacts.Count</span>
+                        <span>•</span>
+                        <span>Registered: @_company.CreatedAt.ToString("MMM dd, yyyy")</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN DETAIL GRID -->
+        <MudGrid Spacing="3">
+            
+            <!-- LEFT COLUMN: OVERVIEW & PROJECTS PORTFOLIO -->
+            <MudItem xs="12" md="8">
+                
+                <!-- 1. COMPANY INFORMATION CARD -->
+                <MudPaper Elevation="1" Style="padding:24px;border-radius:16px;background:var(--bg-card);border:1px solid var(--border-1);margin-bottom:20px;">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:18px;">
+                        <MudIcon Icon="@Icons.Material.Filled.Business" Style="color:#10b981;" />
+                        <MudText Typo="Typo.h6" Style="font-weight:800;color:var(--text-1);">Company Profile</MudText>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:16px;">
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">Company Name</div>
+                            <div style="font-size:14px;font-weight:700;color:var(--text-1);margin-top:3px;">@_company.Name</div>
+                        </div>
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">Country / Territory</div>
+                            <div style="font-size:14px;font-weight:700;color:var(--text-1);margin-top:3px;">@_company.Country</div>
+                        </div>
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">Head Office City</div>
+                            <div style="font-size:14px;font-weight:600;color:var(--text-1);margin-top:3px;">@(_company.City ?? "—")</div>
+                        </div>
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">Industry Classification</div>
+                            <div style="font-size:14px;font-weight:600;color:var(--text-1);margin-top:3px;">@(_company.Industry ?? "General Construction")</div>
+                        </div>
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">CR / Registration No.</div>
+                            <div style="font-size:14px;font-weight:600;color:var(--text-1);margin-top:3px;">@(_company.CRNumber ?? "—")</div>
+                        </div>
+                        <div>
+                            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-3);letter-spacing:.05em;">VAT / Tax ID</div>
+                            <div style="font-size:14px;font-weight:600;color:var(--text-1);margin-top:3px;">@(_company.VatNumber ?? "—")</div>
+                        </div>
+                    </div>
+
+                    <!-- Contact & Web details bar -->
+                    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--border-1);">
+                        @if (!string.IsNullOrEmpty(_company.Phone))
+                        {
+                            <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-1);">
+                                <MudIcon Icon="@Icons.Material.Filled.Phone" Style="font-size:16px;color:#10b981;" />
+                                <a href="@($"/calling-module?number={TelephonyService.SanitizeNumber(_company.Phone)}&name={Uri.EscapeDataString(_company.Name ?? "Company")}")" 
+                                   title="Open in Calling Module Softphone (+@TelephonyService.SanitizeNumber(_company.Phone))"
+                                   style="color:var(--text-1);text-decoration:none;font-weight:600;">
+                                    @PhoneFormatter.Format(_company.Phone)
+                                </a>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(_company.Email))
+                        {
+                            <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-1);">
+                                <MudIcon Icon="@Icons.Material.Filled.Email" Style="font-size:16px;color:#0284c7;" />
+                                <a href="mailto:@_company.Email" style="color:#0284c7;text-decoration:none;font-weight:600;">
+                                    @_company.Email
+                                </a>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(_company.Website))
+                        {
+                            <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-1);">
+                                <MudIcon Icon="@Icons.Material.Filled.Language" Style="font-size:16px;color:#3b82f6;" />
+                                <a href="@_company.Website" target="_blank" style="color:#3b82f6;text-decoration:none;font-weight:600;">
+                                    @_company.Website
+                                </a>
+                            </div>
+                        }
+                    </div>
+                </MudPaper>
+
+                <!-- 2. ASSOCIATED PROJECTS PORTFOLIO -->
+                <MudPaper Elevation="1" Style="padding:24px;border-radius:16px;background:var(--bg-card);border:1px solid var(--border-1);margin-bottom:20px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <MudIcon Icon="@Icons.Material.Filled.Apartment" Style="color:#3b82f6;" />
+                            <MudText Typo="Typo.h6" Style="font-weight:800;color:var(--text-1);">Projects Portfolio (@_company.Projects.Count)</MudText>
+                        </div>
+                    </div>
+
+                    @if (_company.Projects.Count == 0)
+                    {
+                        <div style="color:var(--text-3);font-size:13px;text-align:center;padding:24px;">
+                            No projects currently mapped for this company.
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="display:flex;flex-direction:column;gap:12px;">
+                            @foreach (var p in _company.Projects)
+                            {
+                                <div style="padding:16px;border-radius:12px;background:rgba(255,255,255,0.02);border:1px solid var(--border-1);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+                                    <div style="flex:1;min-width:260px;">
+                                        <div style="font-weight:700;font-size:14px;color:var(--text-1);line-height:1.3;">
+                                            @p.Name
+                                        </div>
+                                        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:11.5px;color:var(--text-3);margin-top:4px;">
+                                            @if (!string.IsNullOrEmpty(p.SiteRegion))
+                                            {
+                                                <span>📍 @p.SiteRegion</span>
+                                            }
+                                            <span>📅 MEED Updated: @p.CreatedAt.ToString("dd MMM yyyy")</span>
+                                            <span style="display:inline-block;padding:2px 6px;border-radius:4px;font-size:10.5px;font-weight:700;@GetStageStyle(p.Stage)">
+                                                @p.Stage.ToString()
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div style="display:flex;align-items:center;gap:16px;">
+                                        @if (p.EstimatedValue.HasValue && p.EstimatedValue.Value > 0)
+                                        {
+                                            <div style="text-align:right;">
+                                                <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-3);">Value</div>
+                                                <div style="font-size:13px;font-weight:800;color:#10b981;">@p.EstimatedValue.Value.ToString("N0") SAR</div>
+                                            </div>
+                                        }
+                                        <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Success"
+                                                   OnClick="@(() => Nav.NavigateTo($"projects/{p.Id}"))"
+                                                   Style="font-size:11px;font-weight:700;text-transform:none;border-radius:6px;padding:3px 10px;">
+                                            View Project
+                                        </MudButton>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </MudPaper>
+
+                <!-- 3. LINKED CRM LEADS -->
+                @if (_company.Leads.Count > 0)
+                {
+                    <MudPaper Elevation="1" Style="padding:24px;border-radius:16px;background:var(--bg-card);border:1px solid var(--border-1);margin-bottom:20px;">
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:18px;">
+                            <MudIcon Icon="@Icons.Material.Filled.Assignment" Style="color:#10b981;" />
+                            <MudText Typo="Typo.h6" Style="font-weight:800;color:var(--text-1);">Active CRM Leads (@_company.Leads.Count)</MudText>
+                        </div>
+
+                        <div style="display:flex;flex-direction:column;gap:10px;">
+                            @foreach (var l in _company.Leads)
+                            {
+                                <div style="padding:12px 16px;border-radius:10px;background:rgba(255,255,255,0.02);border:1px solid var(--border-1);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+                                    <div>
+                                        <div style="font-weight:700;font-size:13.5px;color:var(--text-1);">
+                                            @(l.ProjectName ?? "General Commercial Lead")
+                                        </div>
+                                        <div style="font-size:11px;color:var(--text-3);margin-top:2px;">
+                                            Lead #@l.Id • Stage: @l.Stage.ToString() • Score: @l.Score/100
+                                        </div>
+                                    </div>
+
+                                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary"
+                                               OnClick="@(() => Nav.NavigateTo($"leads/{l.Id}"))"
+                                               Style="font-size:11px;font-weight:700;text-transform:none;border-radius:6px;">
+                                        Open Lead
+                                    </MudButton>
+                                </div>
+                            }
+                        </div>
+                    </MudPaper>
+                }
+
+            </MudItem>
+
+            <!-- RIGHT COLUMN: CONTACTS & STAKEHOLDERS -->
+            <MudItem xs="12" md="4">
+                
+                <!-- 4. KEY CONTACTS CARD -->
+                <MudPaper Elevation="1" Style="padding:24px;border-radius:16px;background:var(--bg-card);border:1px solid var(--border-1);margin-bottom:20px;">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+                        <MudIcon Icon="@Icons.Material.Filled.People" Style="color:#10b981;" />
+                        <MudText Typo="Typo.h6" Style="font-weight:800;color:var(--text-1);">Key Contacts (@_company.Contacts.Count)</MudText>
+                    </div>
+
+                    @if (_company.Contacts.Count == 0)
+                    {
+                        <div style="color:var(--text-3);font-size:13px;text-align:center;padding:16px;">
+                            No individual contacts logged for this company yet.
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="display:flex;flex-direction:column;gap:12px;">
+                            @foreach (var c in _company.Contacts)
+                            {
+                                <div style="padding:12px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-1);">
+                                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                                        <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg, #10b981, #06b6d4);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px;flex-shrink:0;">
+                                            @(!string.IsNullOrWhiteSpace(c.Name) ? c.Name[0].ToString().ToUpper() : "U")
+                                        </div>
+                                        <div>
+                                            <div style="font-weight:700;font-size:13px;color:var(--text-1);">@c.Name</div>
+                                            <div style="font-size:11px;color:var(--text-3);">@(c.Title ?? c.Role.ToString())</div>
+                                        </div>
+                                    </div>
+
+                                    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid var(--border-1);gap:6px;">
+                                        @if (!string.IsNullOrEmpty(c.Phone))
+                                        {
+                                            <div style="font-size:11.5px;color:var(--text-2);font-weight:600;">
+                                                📞 @PhoneFormatter.Format(c.Phone)
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span style="font-size:11px;color:var(--text-3);">No phone</span>
+                                        }
+
+                                        <div style="display:flex;align-items:center;gap:4px;">
+                                            @if (!string.IsNullOrEmpty(c.Phone))
+                                            {
+                                                <a href="@($"/calling-module?number={TelephonyService.SanitizeNumber(c.Phone)}&name={Uri.EscapeDataString(c.Name ?? "Contact")}")" 
+                                                   title="Call via Softphone (+@TelephonyService.SanitizeNumber(c.Phone))"
+                                                   style="width:26px;height:26px;border-radius:6px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.25);display:flex;align-items:center;justify-content:center;color:#10b981;text-decoration:none;">
+                                                    <MudIcon Icon="@Icons.Material.Filled.Phone" Style="font-size:13px;" />
+                                                </a>
+                                                <button type="button" @onclick="@(() => WhatsAppSvc.OpenWhatsAppOrShowDialogAsync(c.Phone, c.Name, c.Email, c.Id))" title="WhatsApp"
+                                                        style="width:26px;height:26px;border-radius:6px;background:rgba(37,211,102,0.12);border:1px solid rgba(37,211,102,0.30);display:inline-flex;align-items:center;justify-content:center;color:#25D366;cursor:pointer;">
+                                                    <MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Style="font-size:13px;" />
+                                                </button>
+                                            }
+                                            @if (!string.IsNullOrEmpty(c.Email))
+                                            {
+                                                <a href="mailto:@c.Email" title="Email"
+                                                   style="width:26px;height:26px;border-radius:6px;background:rgba(2,132,199,0.12);border:1px solid rgba(2,132,199,0.25);display:flex;align-items:center;justify-content:center;color:#0284c7;text-decoration:none;">
+                                                    <MudIcon Icon="@Icons.Material.Filled.Email" Style="font-size:13px;" />
+                                                </a>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </MudPaper>
+
+            </MudItem>
+        </MudGrid>
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private CompanyDetailDto? _company;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("login"); return; }
+        await LoadCompany();
+    }
+
+    private async Task LoadCompany()
+    {
+        _loading = true;
+        try
+        {
+            _company = await CompanyApi.GetDetailAsync(Id);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading company: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private (string Flag, string Code, string Style) GetCountryBadgeInfo(string? country, string? city = null)
+    {
+        var raw = (city ?? country ?? "").Trim();
+        var rawLower = raw.ToLowerInvariant();
+
+        if (rawLower.Contains("riyadh") || rawLower.Contains("jeddah") || rawLower.Contains("dammam") ||
+            rawLower.Contains("khobar") || rawLower.Contains("saudi") || raw.Equals("SA", StringComparison.OrdinalIgnoreCase) ||
+            raw.Equals("KSA", StringComparison.OrdinalIgnoreCase))
+        {
+            return ("🇸🇦", "SA KSA", "background:rgba(16,185,129,0.15);color:#059669;border:1px solid rgba(16,185,129,0.3);");
+        }
+
+        if (rawLower.Contains("dubai") || rawLower.Contains("abu dhabi") || rawLower.Contains("sharjah") ||
+            rawLower.Contains("emirates") || raw.Equals("AE", StringComparison.OrdinalIgnoreCase) ||
+            raw.Equals("UAE", StringComparison.OrdinalIgnoreCase))
+        {
+            return ("🇦🇪", "AE UAE", "background:rgba(2,132,199,0.15);color:#0284c7;border:1px solid rgba(2,132,199,0.3);");
+        }
+
+        if (rawLower.Contains("cairo") || rawLower.Contains("alexandria") || rawLower.Contains("egypt") ||
+            raw.Equals("EG", StringComparison.OrdinalIgnoreCase) || raw.Equals("EGY", StringComparison.OrdinalIgnoreCase))
+        {
+            return ("🇪🇬", "EG Egypt", "background:rgba(217,119,6,0.15);color:#d97706;border:1px solid rgba(217,119,6,0.3);");
+        }
+
+        return ("🌐", "GCC Region", "background:rgba(100,116,139,0.15);color:#64748b;border:1px solid rgba(100,116,139,0.3);");
+    }
+
+    private string GetStageStyle(ProjectStage stage) => stage switch
+    {
+        ProjectStage.Planning => "background:rgba(59,130,246,0.12);color:#2563eb;border:1px solid rgba(59,130,246,0.25);",
+        ProjectStage.Tender or ProjectStage.Awarded => "background:rgba(245,158,11,0.12);color:#d97706;border:1px solid rgba(245,158,11,0.25);",
+        ProjectStage.Construction => "background:rgba(16,185,129,0.12);color:#059669;border:1px solid rgba(16,185,129,0.25);",
+        ProjectStage.Completed => "background:rgba(100,116,139,0.12);color:#64748b;border:1px solid rgba(100,116,139,0.25);",
+        _ => "background:rgba(100,116,139,0.12);color:#64748b;border:1px solid rgba(100,116,139,0.25);"
+    };
+
+    private string CleanPhoneForWhatsApp(string phone)
+    {
+        return System.Text.RegularExpressions.Regex.Replace(phone, @"[^\d]", "");
+    }
+}

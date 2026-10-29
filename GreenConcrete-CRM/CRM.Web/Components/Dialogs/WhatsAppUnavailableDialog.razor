@@ -1,0 +1,420 @@
+@using CRM.Shared.DTOs
+@using MudBlazor
+@using CRM.Web.Modules.Telephony
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@inject NavigationManager NavigationManager
+
+<MudDialog Class="gc-wa-dialog" Style="border-radius:18px; overflow:hidden; border:1px solid rgba(16,185,129,0.25); box-shadow:0 20px 45px -10px rgba(0,0,0,0.12), 0 0 0 1px rgba(16,185,129,0.08);">
+    <TitleContent>
+        <!-- Top decorative emerald accent bar -->
+        <div class="gc-wa-top-bar"></div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; width:100%; padding-top:4px;">
+            <div style="display:flex; align-items:center; gap:14px;">
+                <!-- Brand WhatsApp Icon in soft emerald squircle -->
+                <div class="gc-wa-icon-box">
+                    <MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Style="color:#25D366; font-size:26px;" />
+                </div>
+                <div>
+                    <MudText Typo="Typo.h6" Class="gc-wa-title">
+                        WhatsApp Not Available
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="gc-wa-subtitle">
+                        @(string.IsNullOrWhiteSpace(ContactName) ? "Phone Verification Notice" : ContactName)
+                    </MudText>
+                </div>
+            </div>
+        </div>
+    </TitleContent>
+
+    <DialogContent>
+        <div style="display:flex; flex-direction:column; gap:14px; margin-top:6px; margin-bottom:4px;">
+
+            <!-- Warning Notice Banner -->
+            <div class="gc-wa-warning-banner">
+                <div class="gc-wa-warning-title">
+                    <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Style="font-size:18px; color:#d97706;" />
+                    <span>@(string.IsNullOrWhiteSpace(Result.PhoneType) ? "Landline" : Result.PhoneType) Detected</span>
+                </div>
+                <div class="gc-wa-warning-desc">
+                    @(string.IsNullOrWhiteSpace(Result.Reason)
+                        ? "Corporate office landlines cannot receive WhatsApp messages. Please use telephone or email to reach this contact."
+                        : Result.Reason)
+                </div>
+            </div>
+
+            <!-- Phone Details Card -->
+            <div class="gc-wa-info-card">
+                <div class="gc-wa-info-row">
+                    <span class="gc-wa-info-label">Phone Number</span>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <span class="gc-wa-phone-badge" style="cursor:pointer;" @onclick="CallViaCallingModule" title="Click to call in Calling Module Softphone">
+                            📞 @(!string.IsNullOrEmpty(Result.FormattedPhone) ? Result.FormattedPhone : Result.OriginalPhone)
+                        </span>
+                        <button type="button" class="gc-wa-copy-btn" title="Copy Phone Number" @onclick="CopyPhoneNumber">
+                            <MudIcon Icon="@Icons.Material.Outlined.ContentCopy" Style="font-size:14px;" />
+                        </button>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Result.Country))
+                {
+                    <div class="gc-wa-info-row">
+                        <span class="gc-wa-info-label">Country & Region</span>
+                        <span class="gc-wa-info-val">
+                            @Result.Country @(!string.IsNullOrEmpty(Result.Region) ? $"({Result.Region})" : "")
+                        </span>
+                    </div>
+                }
+
+                <div class="gc-wa-info-row" style="margin-bottom:0;">
+                    <span class="gc-wa-info-label">WhatsApp Capability</span>
+                    <span class="gc-wa-capability-badge">
+                        <MudIcon Icon="@Icons.Material.Filled.Cancel" Style="font-size:14px; color:#dc2626;" />
+                        Not Supported (Landline)
+                    </span>
+                </div>
+            </div>
+
+            <!-- Helpful Suggestion Tip -->
+            <div class="gc-wa-tip-box">
+                <MudIcon Icon="@Icons.Material.Outlined.Lightbulb" Style="font-size:16px; color:#16a34a; flex-shrink:0;" />
+                <span><strong>Tip:</strong> You can still reach this client directly by telephone call or by sending an official email inquiry.</span>
+            </div>
+        </div>
+    </DialogContent>
+
+    <DialogActions>
+        <div style="display:flex; justify-content:space-between; align-items:center; width:100%; padding:6px 12px 10px;">
+            <MudButton Variant="Variant.Outlined" OnClick="Close" Class="gc-wa-btn-close">
+                Close
+            </MudButton>
+
+            <div style="display:flex; gap:10px; align-items:center;">
+                @if (!string.IsNullOrEmpty(Email))
+                {
+                    <a href="mailto:@Email" style="text-decoration:none;">
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Info"
+                                   StartIcon="@Icons.Material.Filled.Email"
+                                   Size="Size.Medium"
+                                   Class="gc-wa-btn-email">
+                            Send Email
+                        </MudButton>
+                    </a>
+                }
+
+                <MudButton Variant="Variant.Filled"
+                           OnClick="CallViaCallingModule"
+                           StartIcon="@Icons.Material.Filled.Phone"
+                           Size="Size.Medium"
+                           Class="gc-wa-btn-call"
+                           title="Open in Calling Module Softphone">
+                    Call Number
+                </MudButton>
+            </div>
+        </div>
+    </DialogActions>
+</MudDialog>
+
+<style>
+    /* ── GREEN CONCRETE ERP DIALOG STYLING (THEME MATCHED) ── */
+    .gc-wa-dialog {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        position: relative;
+    }
+
+    .gc-wa-top-bar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: linear-gradient(90deg, #10b981 0%, #059669 50%, #3b82f6 100%);
+    }
+
+    .gc-wa-icon-box {
+        width: 46px;
+        height: 46px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(37,211,102,0.18));
+        border: 1px solid rgba(16,185,129,0.30);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 12px rgba(16,185,129,0.12);
+        flex-shrink: 0;
+    }
+
+    .gc-wa-title {
+        font-weight: 800 !important;
+        color: #0f172a !important;
+        font-size: 1.125rem !important;
+        line-height: 1.25 !important;
+        letter-spacing: -0.02em;
+    }
+
+    .gc-wa-subtitle {
+        color: #64748b !important;
+        font-weight: 600 !important;
+        font-size: 0.825rem !important;
+    }
+
+    /* Warning Amber Banner */
+    .gc-wa-warning-banner {
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        border-left: 4px solid #f59e0b;
+        border-radius: 10px;
+        padding: 12px 14px;
+    }
+
+    .gc-wa-warning-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: #b45309;
+        margin-bottom: 4px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .gc-wa-warning-desc {
+        font-size: 12.5px;
+        color: #92400e;
+        line-height: 1.45;
+    }
+
+    /* Details Card */
+    .gc-wa-info-card {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .gc-wa-info-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .gc-wa-info-label {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #64748b;
+    }
+
+    .gc-wa-info-val {
+        font-size: 13px;
+        font-weight: 600;
+        color: #1e293b;
+    }
+
+    .gc-wa-phone-badge {
+        font-family: 'JetBrains Mono', 'Courier New', monospace;
+        font-size: 13px;
+        font-weight: 700;
+        color: #065f46;
+        background: #ecfdf5;
+        padding: 4px 10px;
+        border-radius: 8px;
+        border: 1px solid #a7f3d0;
+        letter-spacing: 0.5px;
+    }
+
+    .gc-wa-copy-btn {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 4px 6px;
+        color: #64748b;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+    }
+    .gc-wa-copy-btn:hover {
+        background: #f1f5f9;
+        color: #0f172a;
+        border-color: #94a3b8;
+    }
+
+    .gc-wa-capability-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #dc2626;
+        background: #fef2f2;
+        padding: 3px 10px;
+        border-radius: 20px;
+        border: 1px solid #fecaca;
+    }
+
+    /* Tip box */
+    .gc-wa-tip-box {
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 12px;
+        color: #166534;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        line-height: 1.4;
+    }
+
+    /* Buttons */
+    .gc-wa-btn-close {
+        color: #64748b !important;
+        border-color: #cbd5e1 !important;
+        font-weight: 600 !important;
+        border-radius: 10px !important;
+        text-transform: none !important;
+        padding: 6px 16px !important;
+    }
+    .gc-wa-btn-close:hover {
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+    }
+
+    .gc-wa-btn-email {
+        font-weight: 700 !important;
+        border-radius: 10px !important;
+        text-transform: none !important;
+        background: linear-gradient(135deg, #0284c7, #0369a1) !important;
+        box-shadow: 0 4px 12px rgba(2,132,199,0.25) !important;
+        padding: 6px 16px !important;
+    }
+    .gc-wa-btn-email:hover {
+        background: linear-gradient(135deg, #0369a1, #075985) !important;
+    }
+
+    .gc-wa-btn-call {
+        font-weight: 700 !important;
+        border-radius: 10px !important;
+        text-transform: none !important;
+        background: linear-gradient(135deg, #10b981, #059669) !important;
+        color: #ffffff !important;
+        box-shadow: 0 4px 14px rgba(16,185,129,0.30) !important;
+        padding: 6px 18px !important;
+    }
+    .gc-wa-btn-call:hover {
+        background: linear-gradient(135deg, #059669, #047857) !important;
+    }
+
+    /* ── DARK THEME COMPATIBILITY (if user toggles to dark theme) ── */
+    body.mud-theme-dark .gc-wa-dialog,
+    [data-theme="dark"] .gc-wa-dialog {
+        background: #111e15 !important;
+        color: #f0fdf4 !important;
+        border-color: rgba(16,185,129,0.35) !important;
+        box-shadow: 0 20px 45px -10px rgba(0,0,0,0.6) !important;
+    }
+    body.mud-theme-dark .gc-wa-title,
+    [data-theme="dark"] .gc-wa-title {
+        color: #f0fdf4 !important;
+    }
+    body.mud-theme-dark .gc-wa-subtitle,
+    [data-theme="dark"] .gc-wa-subtitle {
+        color: #a3c9ae !important;
+    }
+    body.mud-theme-dark .gc-wa-warning-banner,
+    [data-theme="dark"] .gc-wa-warning-banner {
+        background: rgba(245, 158, 11, 0.12) !important;
+        border-color: rgba(245, 158, 11, 0.3) !important;
+        border-left: 4px solid #f59e0b !important;
+    }
+    body.mud-theme-dark .gc-wa-warning-title,
+    [data-theme="dark"] .gc-wa-warning-title {
+        color: #fbbf24 !important;
+    }
+    body.mud-theme-dark .gc-wa-warning-desc,
+    [data-theme="dark"] .gc-wa-warning-desc {
+        color: #fde68a !important;
+    }
+    body.mud-theme-dark .gc-wa-info-card,
+    [data-theme="dark"] .gc-wa-info-card {
+        background: rgba(255, 255, 255, 0.04) !important;
+        border-color: rgba(255, 255, 255, 0.08) !important;
+    }
+    body.mud-theme-dark .gc-wa-info-label,
+    [data-theme="dark"] .gc-wa-info-label {
+        color: #86efac !important;
+        opacity: 0.8;
+    }
+    body.mud-theme-dark .gc-wa-info-val,
+    [data-theme="dark"] .gc-wa-info-val {
+        color: #f0fdf4 !important;
+    }
+    body.mud-theme-dark .gc-wa-phone-badge,
+    [data-theme="dark"] .gc-wa-phone-badge {
+        background: rgba(16, 185, 129, 0.15) !important;
+        border-color: rgba(16, 185, 129, 0.35) !important;
+        color: #6ee7b7 !important;
+    }
+    body.mud-theme-dark .gc-wa-copy-btn,
+    [data-theme="dark"] .gc-wa-copy-btn {
+        background: rgba(255, 255, 255, 0.08) !important;
+        border-color: rgba(255, 255, 255, 0.15) !important;
+        color: #cbd5e1 !important;
+    }
+    body.mud-theme-dark .gc-wa-tip-box,
+    [data-theme="dark"] .gc-wa-tip-box {
+        background: rgba(16, 185, 129, 0.10) !important;
+        border-color: rgba(16, 185, 129, 0.25) !important;
+        color: #a7f3d0 !important;
+    }
+    body.mud-theme-dark .gc-wa-btn-close,
+    [data-theme="dark"] .gc-wa-btn-close {
+        color: #cbd5e1 !important;
+        border-color: rgba(255, 255, 255, 0.15) !important;
+    }
+</style>
+
+@code {
+    [CascadingParameter] private MudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public WhatsAppValidationResult Result { get; set; } = new();
+    [Parameter] public string? ContactName { get; set; }
+    [Parameter] public string? Email { get; set; }
+
+    private void Close() => MudDialog.Cancel();
+
+    private void CallViaCallingModule()
+    {
+        var rawNumber = !string.IsNullOrWhiteSpace(Result.CleanNumber) ? Result.CleanNumber : Result.OriginalPhone;
+        var sanitized = TelephonyService.SanitizeNumber(rawNumber);
+        var nameParam = Uri.EscapeDataString(ContactName ?? "Contact");
+        MudDialog.Close();
+        NavigationManager.NavigateTo($"/calling-module?number={sanitized}&name={nameParam}");
+    }
+
+    private async Task CopyPhoneNumber()
+    {
+        var num = !string.IsNullOrEmpty(Result.FormattedPhone) ? Result.FormattedPhone : Result.OriginalPhone;
+        if (!string.IsNullOrWhiteSpace(num))
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("navigator.clipboard.writeText", num);
+                Snackbar.Add("Phone number copied to clipboard!", Severity.Success);
+            }
+            catch
+            {
+                Snackbar.Add(num, Severity.Info);
+            }
+        }
+    }
+}

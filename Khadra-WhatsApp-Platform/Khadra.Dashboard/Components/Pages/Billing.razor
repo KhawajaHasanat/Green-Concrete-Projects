@@ -1,0 +1,1232 @@
+@page "/billing"
+@rendermode InteractiveServer
+@inject BillingService BillingSvc
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<PageTitle>Meta WhatsApp API Billing & Limits — Green Concrete</PageTitle>
+
+<div class="billing-page-container">
+
+    <!-- ══════════════════════════════════════════════════════════
+         1. TOP HEADER & LIVE STATUS BAR
+         ══════════════════════════════════════════════════════════ -->
+    <div class="billing-header-card">
+        <div class="header-left">
+            <div class="header-icon-wrap">
+                <MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" Size="Size.Large" style="color: #10b981;" />
+            </div>
+            <div class="header-text">
+                <div class="header-breadcrumb">
+                    <span>Green Concrete Ready-Mix</span>
+                    <span class="sep">/</span>
+                    <span class="current">WhatsApp Cloud API Billing & Terms Center</span>
+                </div>
+                <h1>Meta WhatsApp Cloud API & Billing Limits</h1>
+                <p>Real-time quota monitoring, 24-hour service window rules, Meta rate card for Saudi Arabia (+966), and payment health diagnostic.</p>
+            </div>
+        </div>
+        <div class="header-actions">
+            <button class="refresh-status-btn @(_isLoading ? "loading" : "")" @onclick="RefreshLiveStatusAsync" disabled="@_isLoading" title="Ping Meta Cloud API & refresh live metrics">
+                @if (_isLoading)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Inherit" />
+                    <span>Checking Meta...</span>
+                }
+                else
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.Sync" Size="Size.Small" />
+                    <span>Refresh Live Status</span>
+                }
+            </button>
+            <span class="last-checked-label">Last Checked: @_health.LastCheckedAt.ToLocalTime().ToString("HH:mm:ss")</span>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         2. ACCOUNT HEALTH & BILLING STANDING BANNER
+         ══════════════════════════════════════════════════════════ -->
+    @if (_health.IsPaymentHealthy)
+    {
+        <div class="standing-banner standing-healthy">
+            <div class="standing-icon">
+                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Medium" />
+            </div>
+            <div class="standing-content">
+                <div class="standing-title">
+                    <strong>Meta Cloud API Active & In Good Standing</strong>
+                    <span class="standing-pill pill-live">LIVE CONNECTED</span>
+                    <span class="standing-pill pill-quality">QUALITY: @_health.QualityRating</span>
+                    <span class="standing-pill pill-review">REVIEW: @_health.AccountReviewStatus</span>
+                </div>
+                <div class="standing-desc">
+                    Verified WABA: <strong>@_health.VerifiedName</strong> • Dedicated Phone: <strong>@_health.PhoneNumber</strong> • Currency: <strong>@_health.Currency</strong> • Daily Outreach Tier: <strong>@_health.MessagingTier</strong>.
+                    @_health.PaymentStatusMessage
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="standing-banner standing-alert">
+            <div class="standing-icon">
+                <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Medium" />
+            </div>
+            <div class="standing-content">
+                <div class="standing-title">
+                    <strong>⚠️ Action Required: Meta Billing / Authorization Notice</strong>
+                    <span class="standing-pill pill-danger">CHECK PAYMENT</span>
+                </div>
+                <div class="standing-desc">
+                    @_health.PaymentStatusMessage
+                </div>
+                <div class="standing-action-row">
+                    <a href="https://business.facebook.com/billing_hub" target="_blank" class="resolve-billing-btn">
+                        <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" />
+                        <span>Manage Payment in Meta Business Manager</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- ══════════════════════════════════════════════════════════
+         3. TOP KPI SUMMARY CARDS (4 Cards)
+         ══════════════════════════════════════════════════════════ -->
+    <div class="billing-kpi-grid">
+        <!-- KPI 1: 24h Free Tier Allowance Meter -->
+        <div class="kpi-card free-tier-card">
+            <div class="kpi-head">
+                <span class="kpi-title">24h Free Tier Allowance</span>
+                <span class="kpi-badge badge-free">1,000 / MO FREE</span>
+            </div>
+            <div class="kpi-main-val">
+                <span class="val-num">@_health.FreeTierUsed</span>
+                <span class="val-sub">/ @_health.FreeTierAllowance</span>
+            </div>
+            <div class="progress-wrap">
+                <div class="progress-bar-track">
+                    <div class="progress-bar-fill fill-success" style="width: @_health.FreeTierPercentage%;"></div>
+                </div>
+                <div class="progress-labels">
+                    <span>@_health.FreeTierPercentage% Used</span>
+                    <strong>@_health.FreeTierRemaining Free Remaining</strong>
+                </div>
+            </div>
+            <span class="kpi-footnote">Service conversations inside 24h window are 100% free up to 1,000/month.</span>
+        </div>
+
+        <!-- KPI 2: Total Message Volume -->
+        <div class="kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-title">Total Messages Volume</span>
+                <span class="kpi-badge badge-neutral">DATABASE TELEMETRY</span>
+            </div>
+            <div class="kpi-main-val">
+                <span class="val-num">@_health.TotalMessagesAllTime.ToString("N0")</span>
+                <span class="val-unit">Total msgs</span>
+            </div>
+            <div class="kpi-split-row">
+                <div class="split-col">
+                    <span class="split-lbl">Inbound (Clients)</span>
+                    <span class="split-val color-success">@_health.InboundMessagesAllTime.ToString("N0") <small>(100% Free)</small></span>
+                </div>
+                <div class="split-col">
+                    <span class="split-lbl">Outbound (Agents/Bot)</span>
+                    <span class="split-val color-primary">@_health.OutboundMessagesAllTime.ToString("N0")</span>
+                </div>
+            </div>
+            <span class="kpi-footnote">This Month: @_health.MonthTotalMessages msgs (@_health.MonthInboundMessages Inbound / @_health.MonthOutboundMessages Outbound).</span>
+        </div>
+
+        <!-- KPI 3: Current Month Meta Spend -->
+        <div class="kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-title">Current Month Meta Cost</span>
+                <span class="kpi-badge badge-protected">PROTECTED BY FREE TIER</span>
+            </div>
+            <div class="kpi-main-val">
+                <span class="val-num color-success">@_health.EstimatedSpendSar.ToString("F2") SAR</span>
+            </div>
+            <div class="kpi-split-row">
+                <div class="split-col">
+                    <span class="split-lbl">USD Equivalent</span>
+                    <span class="split-val">$@_health.EstimatedSpendUsd.ToString("F2") USD</span>
+                </div>
+                <div class="split-col">
+                    <span class="split-lbl">Active Chats This Month</span>
+                    <span class="split-val">@_health.ActiveConversationsThisMonth Chats</span>
+                </div>
+            </div>
+            <span class="kpi-footnote">Zero charges incurred because all customer inquiries were within the 1,000 free tier.</span>
+        </div>
+
+        <!-- KPI 4: Messaging Limit & Quality -->
+        <div class="kpi-card">
+            <div class="kpi-head">
+                <span class="kpi-title">Messaging Tier & Quality</span>
+                <span class="kpi-badge badge-tier">TIER 1</span>
+            </div>
+            <div class="kpi-main-val">
+                <span class="val-num">@_health.QualityRating Quality</span>
+            </div>
+            <div class="kpi-split-row">
+                <div class="split-col">
+                    <span class="split-lbl">Meta Status</span>
+                    <span class="split-val color-success">@_health.ConnectionStatus</span>
+                </div>
+                <div class="split-col">
+                    <span class="split-lbl">Throughput</span>
+                    <span class="split-val">@_health.MessagingTier</span>
+                </div>
+            </div>
+            <span class="kpi-footnote">High quality rating ensures rapid delivery and prevents rate limiting.</span>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         4. VISUAL USAGE & TRAFFIC QUOTA GAUGES
+         ══════════════════════════════════════════════════════════ -->
+    <div class="billing-section-card">
+        <div class="section-card-header">
+            <div class="header-col">
+                <h2>Traffic Distribution & Quota Visualizer</h2>
+                <p>Breakdown of incoming vs outgoing customer communication and monthly free tier consumption.</p>
+            </div>
+        </div>
+
+        <div class="quotas-visual-grid">
+            <!-- Left: Inbound vs Outbound Comparison -->
+            <div class="quota-box">
+                <div class="quota-box-title">
+                    <MudIcon Icon="@Icons.Material.Filled.CompareArrows" Size="Size.Small" style="color:#2563eb;" />
+                    <span>Inbound vs Outbound Traffic Balance</span>
+                </div>
+                <div class="traffic-stacked-bar">
+                    @{
+                        var total = Math.Max(1, _health.InboundMessagesAllTime + _health.OutboundMessagesAllTime);
+                        var inPct = Math.Round((_health.InboundMessagesAllTime / (double)total) * 100, 1);
+                        var outPct = Math.Round(100.0 - inPct, 1);
+                    }
+                    <div class="bar-inbound" style="width: @inPct%;" title="Inbound: @inPct%">@inPct% Inbound</div>
+                    <div class="bar-outbound" style="width: @outPct%;" title="Outbound: @outPct%">@outPct% Outbound</div>
+                </div>
+                <div class="traffic-legend">
+                    <div class="legend-item">
+                        <span class="legend-dot dot-inbound"></span>
+                        <span class="legend-text">Inbound Customer Messages: <strong>@_health.InboundMessagesAllTime.ToString("N0")</strong> (Cost: <strong>0.00 SAR — Always 100% Free</strong>)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-dot dot-outbound"></span>
+                        <span class="legend-text">Outbound Replies & Notifications: <strong>@_health.OutboundMessagesAllTime.ToString("N0")</strong> (Service / Templates)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Monthly Free Tier Service Window Tracker -->
+            <div class="quota-box">
+                <div class="quota-box-title">
+                    <MudIcon Icon="@Icons.Material.Filled.HourglassTop" Size="Size.Small" style="color:#10b981;" />
+                    <span>Monthly 24-Hour Free Service Window Allowance</span>
+                </div>
+                <div class="free-tier-meter">
+                    <div class="meter-stat">
+                        <span class="meter-num">@_health.FreeTierUsed</span>
+                        <span class="meter-denom">/ @_health.FreeTierAllowance Free Conversations</span>
+                    </div>
+                    <div class="meter-track">
+                        <div class="meter-fill" style="width: @_health.FreeTierPercentage%;"></div>
+                    </div>
+                    <div class="meter-summary-row">
+                        <span>Used: @_health.FreeTierPercentage%</span>
+                        <strong class="color-success">@_health.FreeTierRemaining Free Chats Left This Month</strong>
+                    </div>
+                </div>
+                <div class="meter-note">
+                    💡 If your customer conversations exceed 1,000 in a month, additional service conversations cost only <strong>0.040 SAR (~4 Halalas / $0.0107)</strong> each.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         5. META RATE CARD FOR SAUDI ARABIA (+966) & COST SIMULATOR
+         ══════════════════════════════════════════════════════════ -->
+    <div class="billing-section-card">
+        <div class="section-card-header">
+            <div class="header-col">
+                <h2>Official Meta Rate Card for Saudi Arabia (+966) & Cost Calculator</h2>
+                <p>Standard Meta WhatsApp Business Cloud API list rates for Saudi mobile numbers and interactive expense simulator.</p>
+            </div>
+        </div>
+
+        <div class="rates-calculator-grid">
+            <!-- Rate Card Table -->
+            <div class="rate-table-wrap">
+                <table class="rate-card-table">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Trigger / Condition</th>
+                            <th>Price in SAR</th>
+                            <th>Price in USD</th>
+                            <th>Green Concrete Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>
+                                <div class="cat-pill pill-free">
+                                    <MudIcon Icon="@Icons.Material.Filled.CallReceived" Size="Size.Small" />
+                                    <span>Inbound Messages</span>
+                                </div>
+                            </td>
+                            <td>Customer sends message to Green Concrete WhatsApp</td>
+                            <td><strong>0.00 SAR</strong></td>
+                            <td><strong>$0.00</strong></td>
+                            <td><span class="badge-status-free">100% Free Forever</span></td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div class="cat-pill pill-service">
+                                    <MudIcon Icon="@Icons.Material.Filled.SupportAgent" Size="Size.Small" />
+                                    <span>Service (24h Window)</span>
+                                </div>
+                            </td>
+                            <td>Replying to customer inquiry within 24 hours of their last message</td>
+                            <td><strong>First 1,000 Free</strong><br /><small>then 0.040 SAR (4 Halalas)</small></td>
+                            <td><strong>First 1,000 Free</strong><br /><small>then $0.0107</small></td>
+                            <td><span class="badge-status-free">Active Free Tier</span></td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div class="cat-pill pill-utility">
+                                    <MudIcon Icon="@Icons.Material.Filled.LocalShipping" Size="Size.Small" />
+                                    <span>Utility Template</span>
+                                </div>
+                            </td>
+                            <td>Transactional updates, pour dispatch schedules, order booking confirmation, invoice alerts</td>
+                            <td><strong>0.040 SAR</strong> <small>(4 Halalas)</small></td>
+                            <td><strong>$0.0107</strong></td>
+                            <td><span class="badge-status-active">Available</span></td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div class="cat-pill pill-marketing">
+                                    <MudIcon Icon="@Icons.Material.Filled.Campaign" Size="Size.Small" />
+                                    <span>Marketing Template</span>
+                                </div>
+                            </td>
+                            <td>Outreach to new contractors, sales promotions, product announcements, company profile intro</td>
+                            <td><strong>0.216 SAR</strong> <small>(~22 Halalas)</small></td>
+                            <td><strong>$0.0576</strong></td>
+                            <td><span class="badge-status-active">Available</span></td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div class="cat-pill pill-auth">
+                                    <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" />
+                                    <span>Authentication</span>
+                                </div>
+                            </td>
+                            <td>One-time passwords (OTPs) and account security verification codes</td>
+                            <td><strong>0.040 SAR</strong> <small>(4 Halalas)</small></td>
+                            <td><strong>$0.0107</strong></td>
+                            <td><span class="badge-status-active">Available</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Cost Simulator Box -->
+            <div class="calculator-box">
+                <div class="calc-header">
+                    <MudIcon Icon="@Icons.Material.Filled.Calculate" Size="Size.Medium" style="color: #10b981;" />
+                    <div>
+                        <h3>Interactive Monthly Cost Simulator</h3>
+                        <span>Estimate your monthly Meta bill based on expected outreach volumes</span>
+                    </div>
+                </div>
+
+                <div class="calc-inputs">
+                    <div class="calc-input-group">
+                        <div class="input-label-row">
+                            <label>Customer Support Chats (Service / 24h Window):</label>
+                            <strong>@_calcServiceChats.ToString("N0") chats</strong>
+                        </div>
+                        <input type="range" min="0" max="10000" step="250" @bind="_calcServiceChats" @bind:event="oninput" class="calc-slider" />
+                        <span class="input-hint">First 1,000 are 100% Free. Excess at 0.040 SAR each.</span>
+                    </div>
+
+                    <div class="calc-input-group">
+                        <div class="input-label-row">
+                            <label>Marketing Outreach to New Leads (Templates):</label>
+                            <strong>@_calcMarketingMsgs.ToString("N0") msgs</strong>
+                        </div>
+                        <input type="range" min="0" max="5000" step="100" @bind="_calcMarketingMsgs" @bind:event="oninput" class="calc-slider slider-orange" />
+                        <span class="input-hint">Priced at 0.216 SAR (~22 Halalas) per message.</span>
+                    </div>
+
+                    <div class="calc-input-group">
+                        <div class="input-label-row">
+                            <label>Operational Pour Notifications (Utility Templates):</label>
+                            <strong>@_calcUtilityMsgs.ToString("N0") msgs</strong>
+                        </div>
+                        <input type="range" min="0" max="5000" step="100" @bind="_calcUtilityMsgs" @bind:event="oninput" class="calc-slider slider-blue" />
+                        <span class="input-hint">Priced at 0.040 SAR (4 Halalas) per message.</span>
+                    </div>
+                </div>
+
+                <div class="calc-result-card">
+                    <span class="result-title">ESTIMATED TOTAL META BILL</span>
+                    <div class="result-amounts">
+                        <span class="result-sar">@EstimatedSimulatedCostSar.ToString("F2") SAR</span>
+                        <span class="result-usd">($@EstimatedSimulatedCostUsd.ToString("F2") USD)</span>
+                    </div>
+                    <span class="result-note">Excludes local VAT (15%). Meta invoices directly monthly to your credit card.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         6. COMPREHENSIVE TERMS, CONDITIONS & OPERATIONAL RULES
+         ══════════════════════════════════════════════════════════ -->
+    <div class="billing-section-card">
+        <div class="section-card-header">
+            <div class="header-col">
+                <h2>WhatsApp Business Terms, 24-Hour Rules & Payment Guidelines</h2>
+                <p>Essential policies governing automated messaging, free windows, and payment troubleshooting.</p>
+            </div>
+        </div>
+
+        <div class="terms-grid">
+            <!-- Rule 1: The 24-Hour Window -->
+            <div class="term-card">
+                <div class="term-card-head">
+                    <span class="term-num">01</span>
+                    <h3>The 24-Hour Customer Service Window</h3>
+                </div>
+                <p>
+                    Whenever a customer sends an inquiry to Green Concrete, a <strong>24-hour customer service window</strong> opens immediately.
+                </p>
+                <ul>
+                    <li><strong>Every reply resets the timer:</strong> Every time the customer sends a new message, the 24-hour window starts fresh from that timestamp.</li>
+                    <li><strong>Free-form content allowed:</strong> Inside this 24-hour window, you and the Khadra bot can send <em>unlimited free-form texts, mix design PDFs, concrete test photos, and interactive buttons</em> without requiring template pre-approvals.</li>
+                    <li><strong>First 1,000 Free:</strong> Each calendar month, your first 1,000 service conversations are completely free of charge.</li>
+                </ul>
+            </div>
+
+            <!-- Rule 2: 72-Hour Free Ad Window -->
+            <div class="term-card">
+                <div class="term-card-head">
+                    <span class="term-num">02</span>
+                    <h3>The 72-Hour Click-to-WhatsApp Window</h3>
+                </div>
+                <p>
+                    When a lead clicks on an official <strong>Click-to-WhatsApp Ad</strong> on Facebook or Instagram, Meta applies a special <strong>72-hour free window</strong>.
+                </p>
+                <ul>
+                    <li>During these 72 hours (3 full days), all messages sent by your business to that user—across all categories—are <strong>100% free of message charges</strong>.</li>
+                    <li>A new conversation is not billed even if marketing or utility messages are sent within this 72-hour period.</li>
+                </ul>
+            </div>
+
+            <!-- Rule 3: Outbound Outreach Policy -->
+            <div class="term-card">
+                <div class="term-card-head">
+                    <span class="term-num">03</span>
+                    <h3>Outbound Outreach & Template Policy</h3>
+                </div>
+                <p>
+                    If 24 hours have passed since the customer's last message, or if you are reaching out to a brand-new phone number for the first time:
+                </p>
+                <ul>
+                    <li>You <strong>cannot send regular free-form text</strong>. Meta requires sending a pre-approved template message.</li>
+                    <li><strong>Opt-in requirement:</strong> Contractors and clients must have consented to receive messages from Green Concrete.</li>
+                    <li><strong>Daily Messaging Tiers:</strong> New numbers start with a Tier 1 limit (1,000 unique customers per 24 hours). As your Quality Rating remains GREEN and message volume increases, Meta automatically upgrades your limit to 10,000, 100,000, or Unlimited daily contacts.</li>
+                </ul>
+            </div>
+
+            <!-- Rule 4: Payment Failure & Troubleshooting -->
+            <div class="term-card">
+                <div class="term-card-head">
+                    <span class="term-num">04</span>
+                    <h3>Billing, Invoicing & Payment Failure Recovery</h3>
+                </div>
+                <p>
+                    Meta charges directly to the payment method configured in your Meta Business Account. If a payment issue arises:
+                </p>
+                <ul>
+                    <li><strong>Credit Card Issues:</strong> If your card expires, reaches its credit limit, or fails 3D Secure / Mada OTP verification, Meta temporarily halts <em>outbound business-initiated template messages</em>.</li>
+                    <li><strong>Inbound Still Works:</strong> Customers can still message you, and Khadra can still reply inside the free 24-hour window even if payment is pending.</li>
+                    <li><strong>To Unblock:</strong> Open <a href="https://business.facebook.com/billing_hub" target="_blank" class="link-inline">Meta Business Manager &gt; Billing & Payments</a>, update the card details, and submit a manual payment. Service resumes immediately upon payment clearance.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<style>
+/* ══════════════════════════════════════════════════════════════
+   BILLING & METRICS CENTER STYLING (Glassmorphism & High Aesthetic)
+   ══════════════════════════════════════════════════════════════ */
+.billing-page-container {
+    padding: 24px;
+    max-width: 1600px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* 1. Header Card */
+.billing-header-card {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: 16px;
+    padding: 22px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+}
+[data-theme="dark"] .billing-header-card {
+    background: rgba(30, 41, 59, 0.85);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+.header-icon-wrap {
+    width: 54px;
+    height: 54px;
+    border-radius: 14px;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.header-breadcrumb {
+    font-size: 0.76rem;
+    color: var(--text-3, #64748b);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+.header-breadcrumb .sep { opacity: 0.5; }
+.header-breadcrumb .current { color: #10b981; font-weight: 700; }
+.header-text h1 {
+    margin: 0 0 4px 0;
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: var(--text-1, #0f172a);
+    letter-spacing: -0.02em;
+}
+.header-text p {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--text-2, #475569);
+    max-width: 800px;
+}
+.header-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+.refresh-status-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #ffffff;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+    transition: all 0.2s ease;
+}
+.refresh-status-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4);
+}
+.refresh-status-btn:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+.last-checked-label {
+    font-size: 0.70rem;
+    color: var(--text-3, #64748b);
+}
+
+/* 2. Standing Banner */
+.standing-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 16px 20px;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+}
+.standing-healthy {
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #065f46;
+}
+[data-theme="dark"] .standing-healthy {
+    background: rgba(6, 95, 70, 0.2);
+    color: #34d399;
+}
+.standing-alert {
+    background: rgba(239, 68, 68, 0.10);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    color: #991b1b;
+}
+[data-theme="dark"] .standing-alert {
+    background: rgba(153, 27, 27, 0.25);
+    color: #fca5a5;
+}
+.standing-icon {
+    font-size: 26px;
+    margin-top: 2px;
+}
+.standing-content {
+    flex: 1;
+}
+.standing-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.95rem;
+    font-weight: 800;
+    margin-bottom: 4px;
+    flex-wrap: wrap;
+}
+.standing-pill {
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.04em;
+}
+.pill-live { background: #10b981; color: #fff; }
+.pill-quality { background: #047857; color: #fff; }
+.pill-review { background: #0284c7; color: #fff; }
+.pill-danger { background: #dc2626; color: #fff; }
+.standing-desc {
+    font-size: 0.82rem;
+    line-height: 1.45;
+}
+.standing-action-row {
+    margin-top: 10px;
+}
+.resolve-billing-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #dc2626;
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.15s ease;
+}
+.resolve-billing-btn:hover {
+    background: #b91c1c;
+}
+
+/* 3. KPI Grid */
+.billing-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+}
+@@media (max-width: 1200px) {
+    .billing-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@@media (max-width: 640px) {
+    .billing-kpi-grid { grid-template-columns: 1fr; }
+}
+.kpi-card {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.02);
+}
+[data-theme="dark"] .kpi-card {
+    background: rgba(30, 41, 59, 0.85);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+.free-tier-card {
+    border-color: rgba(16, 185, 129, 0.4);
+    background: linear-gradient(135deg, rgba(255,255,255,0.9), rgba(16, 185, 129, 0.04));
+}
+[data-theme="dark"] .free-tier-card {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(16, 185, 129, 0.08));
+}
+.kpi-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+.kpi-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-3, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.kpi-badge {
+    font-size: 0.62rem;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+.badge-free { background: rgba(16, 185, 129, 0.15); color: #059669; }
+.badge-neutral { background: rgba(59, 130, 246, 0.12); color: #2563eb; }
+.badge-protected { background: rgba(16, 185, 129, 0.15); color: #047857; }
+.badge-tier { background: rgba(139, 92, 246, 0.15); color: #7c3aed; }
+.kpi-main-val {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+.val-num {
+    font-size: 1.75rem;
+    font-weight: 900;
+    color: var(--text-1, #0f172a);
+    letter-spacing: -0.02em;
+}
+.val-sub {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text-3, #64748b);
+}
+.val-unit {
+    font-size: 0.85rem;
+    color: var(--text-3, #64748b);
+    font-weight: 600;
+}
+.progress-wrap {
+    margin-bottom: 8px;
+}
+.progress-bar-track {
+    width: 100%;
+    height: 8px;
+    background: rgba(0, 0, 0, 0.06);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 4px;
+}
+[data-theme="dark"] .progress-bar-track {
+    background: rgba(255, 255, 255, 0.1);
+}
+.progress-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.4s ease;
+}
+.fill-success { background: linear-gradient(90deg, #10b981, #059669); }
+.progress-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.70rem;
+    color: var(--text-3, #64748b);
+}
+.progress-labels strong {
+    color: #059669;
+}
+.kpi-split-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 0;
+    border-top: 1px solid rgba(226, 232, 240, 0.7);
+    margin-bottom: 8px;
+}
+[data-theme="dark"] .kpi-split-row {
+    border-top-color: rgba(255, 255, 255, 0.08);
+}
+.split-col {
+    display: flex;
+    flex-direction: column;
+}
+.split-lbl {
+    font-size: 0.68rem;
+    color: var(--text-3, #64748b);
+}
+.split-val {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-1, #0f172a);
+}
+.kpi-footnote {
+    font-size: 0.68rem;
+    color: var(--text-3, #64748b);
+    line-height: 1.35;
+}
+.color-success { color: #10b981 !important; }
+.color-primary { color: #2563eb !important; }
+
+/* 4. Section Card */
+.billing-section-card {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
+}
+[data-theme="dark"] .billing-section-card {
+    background: rgba(30, 41, 59, 0.85);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+.section-card-header {
+    margin-bottom: 20px;
+}
+.header-col h2 {
+    margin: 0 0 4px 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--text-1, #0f172a);
+}
+.header-col p {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-3, #64748b);
+}
+
+/* Quotas Visualizer Grid */
+.quotas-visual-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+@@media (max-width: 900px) {
+    .quotas-visual-grid { grid-template-columns: 1fr; }
+}
+.quota-box {
+    background: rgba(248, 250, 252, 0.8);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    border-radius: 12px;
+    padding: 18px;
+}
+[data-theme="dark"] .quota-box {
+    background: rgba(15, 23, 42, 0.5);
+    border-color: rgba(255, 255, 255, 0.06);
+}
+.quota-box-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text-1, #0f172a);
+    margin-bottom: 14px;
+}
+.traffic-stacked-bar {
+    width: 100%;
+    height: 32px;
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
+    margin-bottom: 12px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #fff;
+    line-height: 32px;
+    text-align: center;
+}
+.bar-inbound {
+    background: linear-gradient(135deg, #10b981, #059669);
+    transition: width 0.3s ease;
+}
+.bar-outbound {
+    background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+    transition: width 0.3s ease;
+}
+.traffic-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.76rem;
+    color: var(--text-2, #334155);
+}
+[data-theme="dark"] .legend-item { color: #cbd5e1; }
+.legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+.dot-inbound { background: #10b981; }
+.dot-outbound { background: #3b82f6; }
+
+.free-tier-meter {
+    margin-bottom: 12px;
+}
+.meter-stat {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.meter-num {
+    font-size: 1.5rem;
+    font-weight: 900;
+    color: #10b981;
+}
+.meter-denom {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text-3, #64748b);
+}
+.meter-track {
+    width: 100%;
+    height: 12px;
+    background: rgba(0,0,0,0.06);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 6px;
+}
+[data-theme="dark"] .meter-track { background: rgba(255,255,255,0.1); }
+.meter-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #10b981, #059669);
+    border-radius: 6px;
+    transition: width 0.4s ease;
+}
+.meter-summary-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    color: var(--text-3, #64748b);
+}
+.meter-note {
+    font-size: 0.74rem;
+    color: var(--text-2, #475569);
+    line-height: 1.4;
+    padding-top: 8px;
+    border-top: 1px dashed rgba(226, 232, 240, 0.8);
+}
+[data-theme="dark"] .meter-note {
+    color: #94a3b8;
+    border-top-color: rgba(255,255,255,0.08);
+}
+
+/* Rates & Calculator Grid */
+.rates-calculator-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 24px;
+}
+@@media (max-width: 1100px) {
+    .rates-calculator-grid { grid-template-columns: 1fr; }
+}
+.rate-table-wrap {
+    overflow-x: auto;
+}
+.rate-card-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+}
+.rate-card-table th {
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--text-3, #64748b);
+    border-bottom: 2px solid rgba(226, 232, 240, 0.8);
+    letter-spacing: 0.04em;
+}
+[data-theme="dark"] .rate-card-table th { border-bottom-color: rgba(255,255,255,0.08); }
+.rate-card-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid rgba(226, 232, 240, 0.6);
+    color: var(--text-1, #0f172a);
+    vertical-align: middle;
+}
+[data-theme="dark"] .rate-card-table td { border-bottom-color: rgba(255,255,255,0.06); }
+.cat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 0.75rem;
+}
+.pill-free { background: rgba(16, 185, 129, 0.12); color: #059669; }
+.pill-service { background: rgba(14, 165, 233, 0.12); color: #0284c7; }
+.pill-utility { background: rgba(59, 130, 246, 0.12); color: #2563eb; }
+.pill-marketing { background: rgba(249, 115, 22, 0.12); color: #ea580c; }
+.pill-auth { background: rgba(139, 92, 246, 0.12); color: #7c3aed; }
+.badge-status-free {
+    font-size: 0.70rem;
+    font-weight: 800;
+    color: #059669;
+    background: rgba(16, 185, 129, 0.12);
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+.badge-status-active {
+    font-size: 0.70rem;
+    font-weight: 700;
+    color: #2563eb;
+    background: rgba(59, 130, 246, 0.10);
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+
+/* Calculator Box */
+.calculator-box {
+    background: rgba(248, 250, 252, 0.9);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: 14px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+[data-theme="dark"] .calculator-box {
+    background: rgba(15, 23, 42, 0.6);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+.calc-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+.calc-header h3 {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: var(--text-1, #0f172a);
+}
+.calc-header span {
+    font-size: 0.74rem;
+    color: var(--text-3, #64748b);
+}
+.calc-inputs {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+.calc-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.input-label-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    color: var(--text-1, #0f172a);
+}
+.input-label-row strong {
+    color: #10b981;
+}
+.calc-slider {
+    width: 100%;
+    accent-color: #10b981;
+    cursor: pointer;
+}
+.slider-orange { accent-color: #ea580c; }
+.slider-blue { accent-color: #2563eb; }
+.input-hint {
+    font-size: 0.68rem;
+    color: var(--text-3, #64748b);
+}
+.calc-result-card {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(5, 150, 105, 0.18));
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+}
+[data-theme="dark"] .calc-result-card {
+    background: linear-gradient(135deg, rgba(6, 95, 70, 0.3), rgba(16, 185, 129, 0.15));
+}
+.result-title {
+    font-size: 0.70rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #065f46;
+}
+[data-theme="dark"] .result-title { color: #34d399; }
+.result-amounts {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px;
+    margin: 4px 0 2px 0;
+}
+.result-sar {
+    font-size: 1.8rem;
+    font-weight: 900;
+    color: #047857;
+    letter-spacing: -0.02em;
+}
+[data-theme="dark"] .result-sar { color: #10b981; }
+.result-usd {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-3, #64748b);
+}
+.result-note {
+    font-size: 0.68rem;
+    color: var(--text-3, #64748b);
+}
+
+/* Terms Grid */
+.terms-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+}
+@@media (max-width: 900px) {
+    .terms-grid { grid-template-columns: 1fr; }
+}
+.term-card {
+    background: rgba(248, 250, 252, 0.8);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    border-radius: 12px;
+    padding: 18px 20px;
+}
+[data-theme="dark"] .term-card {
+    background: rgba(15, 23, 42, 0.5);
+    border-color: rgba(255, 255, 255, 0.06);
+}
+.term-card-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+.term-num {
+    font-size: 0.82rem;
+    font-weight: 900;
+    color: #10b981;
+    background: rgba(16, 185, 129, 0.12);
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.term-card-head h3 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: var(--text-1, #0f172a);
+}
+.term-card p {
+    font-size: 0.80rem;
+    color: var(--text-2, #334155);
+    line-height: 1.45;
+    margin: 0 0 8px 0;
+}
+[data-theme="dark"] .term-card p { color: #cbd5e1; }
+.term-card ul {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 0.78rem;
+    color: var(--text-2, #475569);
+    line-height: 1.5;
+}
+[data-theme="dark"] .term-card ul { color: #94a3b8; }
+.term-card li { margin-bottom: 4px; }
+.link-inline {
+    color: #2563eb;
+    font-weight: 700;
+    text-decoration: underline;
+}
+</style>
+
+@code {
+    private MetaBillingHealthDto _health = new();
+    private bool _isLoading = false;
+
+    // Cost Simulator Input Variables
+    private int _calcServiceChats = 1500;
+    private int _calcMarketingMsgs = 200;
+    private int _calcUtilityMsgs = 300;
+
+    private decimal EstimatedSimulatedCostSar
+    {
+        get
+        {
+            var excessService = Math.Max(0, _calcServiceChats - 1000);
+            var serviceCost = excessService * 0.040m;
+            var marketingCost = _calcMarketingMsgs * 0.216m;
+            var utilityCost = _calcUtilityMsgs * 0.040m;
+            return Math.Round(serviceCost + marketingCost + utilityCost, 2);
+        }
+    }
+
+    private decimal EstimatedSimulatedCostUsd
+    {
+        get => Math.Round(EstimatedSimulatedCostSar / 3.75m, 2);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadHealthAsync();
+    }
+
+    private async Task LoadHealthAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            _health = await BillingSvc.GetBillingHealthAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading billing health: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task RefreshLiveStatusAsync()
+    {
+        await LoadHealthAsync();
+        Snackbar.Add("Live Meta status & database metrics refreshed.", Severity.Success);
+    }
+}

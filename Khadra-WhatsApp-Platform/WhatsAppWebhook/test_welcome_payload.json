@@ -1,0 +1,32 @@
+{
+  "messaging_product": "whatsapp",
+  "recipient_type": "individual",
+  "to": "966558664650",
+  "type": "interactive",
+  "interactive": {
+    "type": "button",
+    "header": {
+      "type": "image",
+      "image": {
+        "link": "https://pineal-gennie-unmilitaristically.ngrok-free.dev/images/robot.png"
+      }
+    },
+    "body": {
+      "text": "Welcome to Green Ai Assistant\n\n"
+    },
+    "footer": {
+      "text": "Green Concrete Company CJSC"
+    },
+    "action": {
+      "buttons": [
+        {
+          "type": "reply",
+          "reply": {
+            "id": "start_hi",
+            "title": "Start"
+          }
+        }
+      ]
+    }
+  }
+}

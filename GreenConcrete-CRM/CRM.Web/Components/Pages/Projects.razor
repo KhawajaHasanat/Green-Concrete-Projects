@@ -1,0 +1,352 @@
+@page "/projects"
+@implements IDisposable
+@inject ProjectApiService ProjectSvc
+@inject NavigationManager Nav
+@inject AuthStateService Auth
+@inject CountryStateService CountryState
+
+<PageTitle>Projects — Green Concrete CRM</PageTitle>
+
+<!-- Top Header with Title and Country Filters -->
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+    <div>
+        <MudText Typo="Typo.h4" Style="font-weight:800;color:var(--text-1);letter-spacing:-0.02em;">Projects</MudText>
+        <MudText Typo="Typo.body2" Style="color:var(--text-2);font-weight:500;">Construction Projects & Ready-Mix Concrete Supply Demands across KSA, UAE, and Egypt.</MudText>
+    </div>
+
+    <!-- Country Filter Tabs -->
+    <div style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.65);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:4px;border-radius:12px;border:1px solid rgba(255,255,255,0.40);box-shadow:0 2px 10px rgba(0,0,0,0.04);">
+        <button type="button" @onclick='() => SetCountryFilter("")' 
+                style="@GetCountryTabStyle("")">
+            🌐 All Countries
+        </button>
+        <button type="button" @onclick='() => SetCountryFilter("SA")' 
+                style='@GetCountryTabStyle("SA")'>
+            🇸🇦 Saudi Arabia (KSA)
+        </button>
+        <button type="button" @onclick='() => SetCountryFilter("AE")' 
+                style='@GetCountryTabStyle("AE")'>
+            🇦🇪 UAE
+        </button>
+        <button type="button" @onclick='() => SetCountryFilter("EG")' 
+                style='@GetCountryTabStyle("EG")'>
+            🇪🇬 Egypt
+        </button>
+    </div>
+</div>
+
+<!-- Table Card Wrapper with Frosted Glass -->
+<MudPaper Elevation="0" Style="border-radius:16px;overflow:hidden;background:rgba(255,255,255,0.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.40);box-shadow:0 4px 24px rgba(0,0,0,0.06);">
+    <!-- Filter Toolbar -->
+    <div style="padding:16px 20px;border-bottom:1px solid rgba(0,0,0,0.06);background:rgba(255,255,255,0.30);display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <div style="width:300px;max-width:100%;">
+            <MudTextField @bind-Value="_search" T="string" Placeholder="Search projects, tender ref, contractor..."
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="true" DebounceInterval="350"
+                          OnDebounceIntervalElapsed="LoadProjects" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          Style="background:rgba(255,255,255,0.85);border-radius:10px;" />
+        </div>
+        <div style="width:200px;">
+            <MudSelect T="ProjectStage?" @bind-Value="_stage" Placeholder="All Stages" Variant="Variant.Outlined" Margin="Margin.Dense"
+                       SelectedValuesChanged="LoadProjects" Style="background:rgba(255,255,255,0.85);border-radius:10px;">
+                <MudSelectItem T="ProjectStage?" Value="null">All Stages</MudSelectItem>
+                @foreach (ProjectStage item in Enum.GetValues(typeof(ProjectStage)))
+                {
+                    <MudSelectItem T="ProjectStage?" Value="@item">@item.ToString()</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+        <div style="margin-left:auto;color:var(--text-3);font-size:13px;font-weight:600;">
+            @if (!_loading)
+            {
+                <span>Showing @_projects.Count projects (Page @_page of @_totalPages)</span>
+            }
+        </div>
+    </div>
+
+    @if (_loading)
+    {
+        <div style="padding:60px;text-align:center;">
+            <MudProgressCircular Color="Color.Success" Indeterminate="true" Size="Size.Large" />
+            <MudText Style="margin-top:16px;color:var(--text-2);font-weight:600;">Loading project portfolio...</MudText>
+        </div>
+    }
+    else if (_projects.Count == 0)
+    {
+        <div style="padding:60px;text-align:center;color:var(--text-3)">
+            <MudIcon Icon="@Icons.Material.Filled.AccountTree" Style="font-size:56px;margin-bottom:16px;opacity:0.6;" />
+            <MudText Typo="Typo.h6" Style="color:var(--text-2);font-weight:700;">No projects found</MudText>
+            <MudText Typo="Typo.body2" Style="color:var(--text-3);">Try adjusting your search query or selecting a different country filter.</MudText>
+        </div>
+    }
+    else
+    {
+        <MudTable Items="_projects" Dense="true" Hover="true" FixedHeader="true"
+                  Height="calc(100vh - 350px)" Style="background:transparent !important;"
+                  RowClassFunc="@((c, _) => "mud-table-row-hover")"
+                  OnRowClick="@((TableRowClickEventArgs<ProjectListDto> args) => Nav.NavigateTo($"projects/{args.Item.Id}"))">
+            <HeaderContent>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;position:sticky !important;top:0 !important;z-index:100 !important;">Project Name</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;position:sticky !important;top:0 !important;z-index:100 !important;">Country</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;position:sticky !important;top:0 !important;z-index:100 !important;">Contractor / Client</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;position:sticky !important;top:0 !important;z-index:100 !important;">Stage</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;text-align:right;position:sticky !important;top:0 !important;z-index:100 !important;">Est. Value</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;text-align:right;position:sticky !important;top:0 !important;z-index:100 !important;">Est. Concrete</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;position:sticky !important;top:0 !important;z-index:100 !important;">Location / Region</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;text-align:right;position:sticky !important;top:0 !important;z-index:100 !important;">Action</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Project Name">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <div style="width:36px;height:36px;border-radius:10px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.30);display:flex;align-items:center;justify-content:center;color:#2563eb;flex-shrink:0;">
+                            <MudIcon Icon="@Icons.Material.Filled.Apartment" Style="font-size:18px;" />
+                        </div>
+                        <div>
+                            <span style="font-weight:700;color:var(--text-1);font-size:13.5px;display:block;line-height:1.35;">
+                                @context.Name
+                            </span>
+                            <span style="font-size:11px;color:var(--text-3);font-weight:500;">
+                                @context.Type.ToString() • MEED Updated: @context.CreatedAt.ToString("dd MMM yyyy")
+                            </span>
+                        </div>
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="Country">
+                    @{
+                        var badge = GetCountryBadgeInfo(context.Country, context.SiteRegion);
+                    }
+                    <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;@badge.Style">
+                        <span>@badge.Flag</span>
+                        <span>@badge.Code</span>
+                    </span>
+                </MudTd>
+                <MudTd DataLabel="Contractor / Client">
+                    <span style="font-weight:600;color:var(--text-1);font-size:12.5px;display:inline-flex;align-items:center;gap:4px;">
+                        <MudIcon Icon="@Icons.Material.Filled.Business" Style="font-size:14px;color:var(--text-3);" />
+                        @context.CompanyName
+                    </span>
+                </MudTd>
+                <MudTd DataLabel="Stage">
+                    <span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;@GetStageStyle(context.Stage)">
+                        @context.Stage.ToString()
+                    </span>
+                </MudTd>
+                <MudTd DataLabel="Est. Value" Style="text-align:right;">
+                    @if (context.EstimatedValue.HasValue && context.EstimatedValue.Value > 0)
+                    {
+                        <span style="font-weight:800;color:var(--text-1);font-size:13px;">
+                            $@(context.EstimatedValue.Value.ToString("N1"))M
+                        </span>
+                    }
+                    else
+                    {
+                        <span style="color:var(--text-3);font-size:12px;">—</span>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Est. Concrete" Style="text-align:right;">
+                    @if (context.EstimatedVolume.HasValue && context.EstimatedVolume.Value > 0)
+                    {
+                        <span style="font-weight:700;color:#059669;font-size:12.5px;">
+                            @context.EstimatedVolume.Value.ToString("N0") m³
+                        </span>
+                    }
+                    else
+                    {
+                        <span style="color:var(--text-3);font-size:12px;">—</span>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Location / Region">
+                    <span style="font-size:12px;color:var(--text-2);font-weight:500;display:inline-flex;align-items:center;gap:4px;">
+                        <MudIcon Icon="@Icons.Material.Filled.LocationOn" Style="font-size:14px;color:#ef4444;" />
+                        @(string.IsNullOrWhiteSpace(context.SiteRegion) ? "GCC Region" : context.SiteRegion)
+                    </span>
+                </MudTd>
+                <MudTd DataLabel="Action" Style="text-align:right;">
+                    <div style="display:inline-flex;gap:6px;align-items:center;">
+                        @{
+                            var rowMeedUrl = GetMeedUrl(context.TenderNumber);
+                        }
+                        @if (!string.IsNullOrEmpty(rowMeedUrl))
+                        {
+                            <a href="@rowMeedUrl" target="_blank" @onclick:stopPropagation="true"
+                               title="Open Project directly in MEED Platform"
+                               style="display:inline-flex;align-items:center;justify-content:center;padding:4px 8px;border-radius:6px;background:rgba(16,185,129,0.12);color:#059669;border:1px solid rgba(16,185,129,0.30);font-size:11px;font-weight:700;text-decoration:none;gap:4px;transition:all .2s;">
+                                <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Style="font-size:13px;" />
+                                <span>MEED</span>
+                            </a>
+                        }
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success"
+                                   Style="text-transform:none;border-radius:8px;font-weight:700;font-size:11px;padding:3px 10px;"
+                                   OnClick="@(() => Nav.NavigateTo($"projects/{context.Id}"))">
+                            View Details
+                        </MudButton>
+                    </div>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+
+        @if (_totalPages > 1)
+        {
+            <div style="display:flex;justify-content:center;align-items:center;padding:14px;border-top:1px solid rgba(0,0,0,0.06);background:rgba(255,255,255,0.30);">
+                <MudPagination Count="_totalPages" Selected="_page" Color="Color.Success"
+                               BoundaryCount="1" MiddleCount="5"
+                               SelectedChanged="OnPageChanged" />
+            </div>
+        }
+    }
+</MudPaper>
+
+@code {
+    private List<ProjectListDto> _projects = [];
+    private bool _loading = true;
+    private string _search = "";
+    private ProjectStage? _stage = null;
+    private int _page = 1;
+    private int _pageSize = 25;
+    private int _totalPages = 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("login"); return; }
+        CountryState.OnCountryChanged += OnCountryChangedHandler;
+        await LoadProjects();
+    }
+
+    private async void OnCountryChangedHandler()
+    {
+        _page = 1;
+        await LoadProjects();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        CountryState.OnCountryChanged -= OnCountryChangedHandler;
+    }
+
+    private void SetCountryFilter(string country)
+    {
+        CountryState.SetCountry(country);
+    }
+
+    private async Task LoadProjects()
+    {
+        _loading = true;
+        StateHasChanged();
+
+        try
+        {
+            var country = string.IsNullOrEmpty(CountryState.NormalizedCountry) ? null : CountryState.NormalizedCountry;
+            var result = await ProjectSvc.GetPagedAsync(
+                search: _search, 
+                stage: _stage, 
+                country: country, 
+                page: _page, 
+                pageSize: _pageSize
+            );
+
+            if (result != null)
+            {
+                _projects = result.Items;
+                _totalPages = result.TotalPages;
+            }
+            else
+            {
+                _projects = [];
+                _totalPages = 1;
+            }
+        }
+        catch
+        {
+            _projects = [];
+            _totalPages = 1;
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private string GetCountryTabStyle(string code)
+    {
+        var normalized = CountryState.Normalize(code);
+        bool isSelected = CountryState.NormalizedCountry == normalized;
+        return isSelected
+            ? "padding:6px 14px;border-radius:8px;font-size:12px;font-weight:700;background:#10b981;color:#ffffff;border:none;cursor:pointer;transition:all .2s;"
+            : "padding:6px 14px;border-radius:8px;font-size:12px;font-weight:600;background:transparent;color:var(--text-2);border:none;cursor:pointer;transition:all .2s;";
+    }
+
+    private async Task OnPageChanged(int page)
+    {
+        _page = page;
+        await LoadProjects();
+    }
+
+    private string GetCountryTabStyle(bool active)
+    {
+        if (active)
+        {
+            return "padding:6px 14px;border-radius:9px;font-size:12.5px;font-weight:700;background:#10b981;color:#ffffff;border:none;cursor:pointer;box-shadow:0 2px 8px rgba(16,185,129,0.35);transition:all 0.2s;";
+        }
+        return "padding:6px 14px;border-radius:9px;font-size:12.5px;font-weight:600;background:transparent;color:var(--text-2);border:none;cursor:pointer;transition:all 0.2s;";
+    }
+
+    private (string Flag, string Code, string Style) GetCountryBadgeInfo(string? country, string? region)
+    {
+        var c = (country ?? "").Trim().ToUpper();
+        var r = (region ?? "").Trim().ToUpper();
+
+        if (c == "SA" || c == "KSA" || c.Contains("SAUDI") || r.Contains("SAUDI") || r.Contains("RIYADH") || r.Contains("JEDDAH") || r.Contains("DAMMAM"))
+            return ("🇸🇦", "SA KSA", "background:#10b981;color:#ffffff;box-shadow:0 2px 6px rgba(16,185,129,0.3);");
+        if (c == "AE" || c == "UAE" || c.Contains("EMIRATES") || c.Contains("DUBAI") || r.Contains("DUBAI") || r.Contains("ABU DHABI") || r.Contains("SHARJAH") || r.Contains("EMIRATES"))
+            return ("🇦🇪", "AE UAE", "background:#0284c7;color:#ffffff;box-shadow:0 2px 6px rgba(2,132,199,0.3);");
+        if (c == "EG" || c == "EGYPT" || c.Contains("CAIRO") || r.Contains("EGYPT") || r.Contains("CAIRO") || r.Contains("ALEXANDRIA") || r.Contains("GIZA"))
+            return ("🇪🇬", "EG Egypt", "background:#d97706;color:#ffffff;box-shadow:0 2px 6px rgba(217,119,6,0.3);");
+        if (c == "JO" || c.Contains("JORDAN") || r.Contains("JORDAN") || r.Contains("AMMAN"))
+            return ("🇯🇴", "JO Jordan", "background:#0d9488;color:#ffffff;box-shadow:0 2px 6px rgba(13,148,136,0.3);");
+        if (c == "IQ" || c.Contains("IRAQ") || r.Contains("IRAQ") || r.Contains("BAGHDAD") || r.Contains("BASRA"))
+            return ("🇮🇶", "IQ Iraq", "background:#9333ea;color:#ffffff;box-shadow:0 2px 6px rgba(147,51,234,0.3);");
+        if (c == "LB" || c.Contains("LEBANON") || r.Contains("LEBANON") || r.Contains("BEIRUT"))
+            return ("🇱🇧", "LB Lebanon", "background:#4f46e5;color:#ffffff;box-shadow:0 2px 6px rgba(79,70,229,0.3);");
+        if (c == "SY" || c.Contains("SYRIA") || r.Contains("SYRIA") || r.Contains("DAMASCUS"))
+            return ("🇸🇾", "SY Syria", "background:#e11d48;color:#ffffff;box-shadow:0 2px 6px rgba(225,29,72,0.3);");
+
+        return ("🌐", string.IsNullOrEmpty(c) ? "GCC" : c, "background:rgba(100,116,139,0.12);color:#475569;");
+    }
+
+    private string GetStageStyle(ProjectStage stage) => stage switch
+    {
+        ProjectStage.Planning => "background:rgba(59,130,246,0.12);color:#2563eb;border:1px solid rgba(59,130,246,0.25);",
+        ProjectStage.Tender => "background:rgba(245,158,11,0.12);color:#d97706;border:1px solid rgba(245,158,11,0.25);",
+        ProjectStage.Awarded => "background:rgba(147,51,234,0.12);color:#9333ea;border:1px solid rgba(147,51,234,0.25);",
+        ProjectStage.Construction => "background:rgba(16,185,129,0.12);color:#059669;border:1px solid rgba(16,185,129,0.25);",
+        ProjectStage.Completed => "background:rgba(100,116,139,0.12);color:#475569;border:1px solid rgba(100,116,139,0.25);",
+        _ => "background:rgba(100,116,139,0.12);color:#475569;"
+    };
+
+    private string? GetMeedUrl(string? tenderRef)
+    {
+        if (string.IsNullOrWhiteSpace(tenderRef)) return null;
+
+        var clean = tenderRef.Trim();
+        if (clean.StartsWith("MEED-", StringComparison.OrdinalIgnoreCase))
+        {
+            var id = clean.Substring(5).Trim();
+            if (long.TryParse(id, out var numId))
+            {
+                return $"https://premium.meedprojects.com/Projects/Overview/{numId}";
+            }
+        }
+        else if (long.TryParse(clean, out var numId))
+        {
+            return $"https://premium.meedprojects.com/Projects/Overview/{numId}";
+        }
+        else if (clean.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || clean.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return clean;
+        }
+
+        return null;
+    }
+}

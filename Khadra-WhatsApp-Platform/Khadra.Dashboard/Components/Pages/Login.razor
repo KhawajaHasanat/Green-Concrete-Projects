@@ -1,0 +1,330 @@
+﻿@page "/login"
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<PageTitle>Login — Khadra WhatsApp Dashboard</PageTitle>
+
+<div class="login-page-wrap">
+    <div class="login-card-glass">
+        <!-- Brand Header -->
+        <div class="login-brand-header">
+            <div class="login-brand-icon">
+                <MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Size="Size.Large" Class="wa-logo-icon" />
+            </div>
+            <h1 class="login-title">KHADRA AI</h1>
+            <p class="login-subtitle">Green Concrete WhatsApp Support & Operations</p>
+        </div>
+
+        <!-- Error Alert -->
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <div class="login-alert-error">
+                <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Size="Size.Small" />
+                <span>@_errorMessage</span>
+            </div>
+        }
+
+        <!-- Form -->
+        <div class="login-form-body">
+            <div class="input-field-group">
+                <label class="field-label">Username or Email</label>
+                <div class="input-with-icon">
+                    <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Class="field-icon" />
+                    <input type="text" 
+                           class="custom-input" 
+                           placeholder="admin" 
+                           @bind="_username" 
+                           @onkeydown="HandleKeyDown"
+                           disabled="@_isLoading" />
+                </div>
+            </div>
+
+            <div class="input-field-group">
+                <label class="field-label">Password</label>
+                <div class="input-with-icon">
+                    <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Class="field-icon" />
+                    <input type="@(_showPassword ? "text" : "password")" 
+                           class="custom-input" 
+                           placeholder="••••••••" 
+                           @bind="_password" 
+                           @onkeydown="HandleKeyDown"
+                           disabled="@_isLoading" />
+                    <button type="button" class="password-toggle-btn" @onclick="() => _showPassword = !_showPassword">
+                        <MudIcon Icon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)" Size="Size.Small" />
+                    </button>
+                </div>
+            </div>
+
+            <button class="login-submit-btn" @onclick="HandleLogin" disabled="@_isLoading">
+                @if (_isLoading)
+                {
+                    <MudProgressCircular Color="Color.Inherit" Size="Size.Small" Indeterminate="true" Class="btn-spinner" />
+                    <span>Signing In...</span>
+                }
+                else
+                {
+                    <span>Sign In to WhatsApp Hub</span>
+                    <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" />
+                }
+            </button>
+        </div>
+
+        <!-- Footer / Channel info -->
+        <div class="login-card-footer">
+            <span>Connected to <strong>WhatsApp Official Channel</strong> (+966 800 100 0162)</span>
+        </div>
+    </div>
+</div>
+
+<style>
+.login-page-wrap {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 20%, rgba(34, 197, 94, 0.18), transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(22, 163, 74, 0.12), transparent 40%),
+                #09101d;
+    padding: 20px;
+    font-family: 'Inter', sans-serif;
+}
+
+.login-card-glass {
+    width: 100%;
+    max-width: 440px;
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(34, 197, 94, 0.25);
+    border-top: 2px solid rgba(74, 222, 128, 0.6);
+    border-radius: 20px;
+    padding: 36px 32px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(34, 197, 94, 0.15);
+}
+
+.login-brand-header {
+    text-align: center;
+    margin-bottom: 28px;
+}
+
+.login-brand-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
+    background: rgba(34, 197, 94, 0.15);
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    color: #25D366;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 16px;
+    box-shadow: 0 0 20px rgba(37, 211, 102, 0.25);
+}
+
+.login-title {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    color: #f8fafc;
+    margin: 0 0 6px;
+}
+
+.login-subtitle {
+    font-size: 13px;
+    color: #94a3b8;
+    margin: 0;
+}
+
+.login-alert-error {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(239, 68, 68, 0.15);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    color: #fca5a5;
+    font-size: 13px;
+    margin-bottom: 20px;
+}
+
+.login-form-body {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.input-field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.field-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #cbd5e1;
+}
+
+.input-with-icon {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.field-icon {
+    position: absolute;
+    left: 12px;
+    color: #64748b;
+    pointer-events: none;
+}
+
+.custom-input {
+    width: 100%;
+    padding: 11px 40px 11px 38px;
+    border-radius: 10px;
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #f8fafc;
+    font-size: 14px;
+    outline: none;
+    transition: all 0.2s ease;
+}
+
+.custom-input:focus {
+    border-color: #22c55e;
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
+    background: rgba(30, 41, 59, 0.95);
+}
+
+.password-toggle-btn {
+    position: absolute;
+    right: 12px;
+    background: none;
+    border: none;
+    color: #64748b;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    padding: 0;
+}
+
+.password-toggle-btn:hover {
+    color: #94a3b8;
+}
+
+.login-submit-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 12px;
+    margin-top: 8px;
+    background: linear-gradient(135deg, #16a34a, #22c55e);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(34, 197, 94, 0.35);
+    transition: all 0.2s ease;
+}
+
+.login-submit-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(34, 197, 94, 0.5);
+    background: linear-gradient(135deg, #15803d, #16a34a);
+}
+
+.login-submit-btn:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+.btn-spinner {
+    margin-right: 4px;
+}
+
+.login-card-footer {
+    text-align: center;
+    margin-top: 24px;
+    font-size: 11px;
+    color: #64748b;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 16px;
+}
+</style>
+
+@code {
+    private string _username = "admin";
+    private string _password = "";
+    private bool _showPassword = false;
+    private bool _isLoading = false;
+    private string? _errorMessage;
+
+    protected override void OnInitialized()
+    {
+        if (Auth.IsAuthenticated)
+        {
+            Nav.NavigateTo("dashboard");
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                // Proactively wipe any residual localStorage tokens to ensure no auto-login ever occurs
+                await JS.InvokeVoidAsync("localStorage.removeItem", "khadra_session");
+            }
+            catch { }
+        }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await HandleLogin();
+        }
+    }
+
+    private async Task HandleLogin()
+    {
+        if (string.IsNullOrWhiteSpace(_username) || string.IsNullOrWhiteSpace(_password))
+        {
+            _errorMessage = "Please enter both username and password.";
+            return;
+        }
+
+        _isLoading = true;
+        _errorMessage = null;
+
+        try
+        {
+            var result = await Auth.LoginAsync(_username, _password);
+            if (result.Success)
+            {
+                Snackbar.Add("Welcome back!", Severity.Success);
+                Nav.NavigateTo("dashboard");
+            }
+            else
+            {
+                _errorMessage = result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

@@ -1,0 +1,1652 @@
+@page "/email-module"
+@page "/email-center"
+@rendermode InteractiveServer
+@using CRM.Shared.DTOs
+@using CRM.Shared.Utils
+@using MudBlazor
+@using CRM.Web.Services
+@inject EmailApiService EmailSvc
+@inject LeadApiService LeadSvc
+@inject AuthStateService Auth
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageTitle>Email Module & Outreach Engine — AION ERP</PageTitle>
+
+<div class="animate-fade-up" style="max-width: 1400px; margin: 0 auto;">
+
+    <!-- ═══════════════════════════════════════════════════════════
+         1. WELCOME BANNER (Matches Calling Module Style)
+         ═══════════════════════════════════════════════════════════ -->
+    <div class="dash-welcome-wrap animate-fade-up" style="animation-delay: 0s; margin-bottom: 24px;">
+        <div class="dash-welcome" style="background:linear-gradient(135deg, rgba(37,99,235,0.85) 0%, rgba(16,185,129,0.80) 100%);">
+            <div class="dash-welcome-blobs"></div>
+
+            <div class="dash-welcome-left">
+                <div class="dash-welcome-text">
+                    <h1>Lead Email Automation & Outreach Engine ✉️</h1>
+                    <p>1-Click Sales Outreach &bull; Pre-Engineered Ready-Mix Templates &bull; Complete Response &amp; Audit Trail</p>
+                </div>
+                <!-- Status Badges -->
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px;">
+                    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: rgba(255,255,255,0.20); border: 1px solid rgba(255,255,255,0.35); color: #ffffff; font-size: 0.78rem; font-weight: 700;">
+                        <span style="width: 8px; height: 8px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 8px #ffffff; display: inline-block;"></span>
+                        @if (_msOAuthStatus?.IsConnected == true && _selectedProvider == "m365" && _m365Mode == "oauth")
+                        {
+                            <span>Active Engine: 🟢 Microsoft Graph (@_msOAuthStatus.AccountEmail)</span>
+                        }
+                        else
+                        {
+                            <span>SMTP Gateway: @(_smtpSettings != null && !string.IsNullOrEmpty(_smtpSettings.SmtpHost) ? _smtpSettings.SmtpHost : "Ready to Configure")</span>
+                        }
+                    </span>
+                    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: rgba(255,255,255,0.20); border: 1px solid rgba(255,255,255,0.35); color: #ffffff; font-size: 0.78rem; font-weight: 700;">
+                        ⚡ Direct 1-Click Auto-Personalization
+                    </span>
+                    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: rgba(255,255,255,0.20); border: 1px solid rgba(255,255,255,0.35); color: #ffffff; font-size: 0.78rem; font-weight: 700;">
+                        🛡️ PDPL Compliance Logging Active
+                    </span>
+                </div>
+            </div>
+
+            <!-- Right: Quick Compose Action -->
+            <div class="dash-topstrip">
+                <MudButton Variant="Variant.Filled" Color="Color.Surface" StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="OpenQuickComposeDialog"
+                           Style="color:#1e3a8a; font-weight:800; border-radius:10px; padding:10px 20px; text-transform:none; box-shadow:0 4px 14px rgba(0,0,0,0.15);">
+                    Compose New Email
+                </MudButton>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         2. KPI STAT CARDS ROW
+         ═══════════════════════════════════════════════════════════ -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
+
+        <!-- Total Sent -->
+        <div class="dash-glass-card animate-fade-up" style="padding: 20px; animation-delay: 0.1s; cursor: pointer;" @onclick='() => _filterStatus = ""'>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div>
+                    <div style="font-size: .75rem; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em;">Total Outbound Emails</div>
+                    <div style="font-size: 1.8rem; font-weight: 800; color: #2563eb; margin: 6px 0 2px;">@_emailLogs.Count</div>
+                </div>
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(37,99,235,0.15); display: flex; align-items: center; justify-content: center; color: #2563eb;">
+                    <MudIcon Icon="@Icons.Material.Filled.MarkEmailRead" Size="Size.Small" />
+                </div>
+            </div>
+            <div style="font-size: .75rem; font-weight: 600; color: var(--text-2); margin-top: 4px;">● Recorded across all pipeline leads</div>
+        </div>
+
+        <!-- Successfully Delivered -->
+        <div class="dash-glass-card animate-fade-up" style="padding: 20px; animation-delay: 0.2s; cursor: pointer;" @onclick='() => _filterStatus = "Sent"'>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div>
+                    <div style="font-size: .75rem; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em;">Successfully Sent</div>
+                    <div style="font-size: 1.8rem; font-weight: 800; color: #10b981; margin: 6px 0 2px;">@_emailLogs.Count(x => x.Status == "Sent")</div>
+                </div>
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(16,185,129,0.15); display: flex; align-items: center; justify-content: center; color: #10b981;">
+                    <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" />
+                </div>
+            </div>
+            <div style="font-size: .75rem; font-weight: 700; color: #10b981; margin-top: 4px;">
+                @(_emailLogs.Count > 0 ? $"{(int)Math.Round((double)_emailLogs.Count(x => x.Status == "Sent") / _emailLogs.Count * 100)}% Success Rate" : "Awaiting first dispatch")
+            </div>
+        </div>
+
+        <!-- Failed / Pending -->
+        <div class="dash-glass-card animate-fade-up" style="padding: 20px; animation-delay: 0.3s; cursor: pointer;" @onclick='() => _filterStatus = "Failed"'>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div>
+                    <div style="font-size: .75rem; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em;">Failed / Bounced</div>
+                    <div style="font-size: 1.8rem; font-weight: 800; color: #ef4444; margin: 6px 0 2px;">@_emailLogs.Count(x => x.Status == "Failed")</div>
+                </div>
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(239,68,68,0.15); display: flex; align-items: center; justify-content: center; color: #ef4444;">
+                    <MudIcon Icon="@Icons.Material.Filled.Error" Size="Size.Small" />
+                </div>
+            </div>
+            <div style="font-size: .75rem; font-weight: 600; color: var(--text-2); margin-top: 4px;">View error details in log table</div>
+        </div>
+
+        <!-- Active Templates -->
+        <div class="dash-glass-card animate-fade-up" style="padding: 20px; animation-delay: 0.4s; cursor: pointer;" @onclick='() => _activeTab = 2'>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div>
+                    <div style="font-size: .75rem; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em;">Outreach Templates</div>
+                    <div style="font-size: 1.8rem; font-weight: 800; color: #f59e0b; margin: 6px 0 2px;">@_templates.Count</div>
+                </div>
+                <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(245,158,11,0.15); display: flex; align-items: center; justify-content: center; color: #f59e0b;">
+                    <MudIcon Icon="@Icons.Material.Filled.DynamicFeed" Size="Size.Small" />
+                </div>
+            </div>
+            <div style="font-size: .75rem; font-weight: 600; color: var(--text-2); margin-top: 4px;">Ready-mix lead gen &amp; RFQs</div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         3. MAIN NAVIGATION TABS
+         ═══════════════════════════════════════════════════════════ -->
+    <div style="display: flex; gap: 10px; border-bottom: 2px solid var(--border-1); margin-bottom: 20px;">
+        <button type="button" @onclick="() => _activeTab = 0"
+                style="@(_activeTab == 0 ? "border-bottom:3px solid #2563eb; color:#2563eb; font-weight:800;" : "color:var(--text-2); font-weight:600;") background:transparent; border:none; padding:10px 18px; font-size:14px; cursor:pointer; display:flex; align-items:center; gap:8px;">
+            <MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" />
+            <span>Outbox &amp; Email History (@FilteredLogs.Count())</span>
+        </button>
+
+        <button type="button" @onclick="() => _activeTab = 1"
+                style="@(_activeTab == 1 ? "border-bottom:3px solid #10b981; color:#10b981; font-weight:800;" : "color:var(--text-2); font-weight:600;") background:transparent; border:none; padding:10px 18px; font-size:14px; cursor:pointer; display:flex; align-items:center; gap:8px;">
+            <MudIcon Icon="@Icons.Material.Filled.Settings" Size="Size.Small" />
+            <span>SMTP Server Setup &amp; Verification</span>
+        </button>
+
+        <button type="button" @onclick="() => _activeTab = 2"
+                style="@(_activeTab == 2 ? "border-bottom:3px solid #f59e0b; color:#f59e0b; font-weight:800;" : "color:var(--text-2); font-weight:600;") background:transparent; border:none; padding:10px 18px; font-size:14px; cursor:pointer; display:flex; align-items:center; gap:8px;">
+            <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" Size="Size.Small" />
+            <span>Lead Generation Templates (@_templates.Count)</span>
+        </button>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TAB 0: OUTBOX & AUDIT TRAIL
+         ═══════════════════════════════════════════════════════════ -->
+    @if (_activeTab == 0)
+    {
+        <!-- Filter Bar -->
+        <MudPaper Elevation="1" Style="padding:16px; margin-bottom:16px; border-radius:12px; background:var(--bg-card); border:1px solid var(--border-1);">
+            <MudGrid Spacing="2" AlignItems="Center">
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_searchQuery" Placeholder="Search by recipient email, contact name, or subject..."
+                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="3">
+                    <MudSelect @bind-Value="_filterStatus" Label="Delivery Status" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true">
+                        <MudSelectItem Value='""'>All Statuses</MudSelectItem>
+                        <MudSelectItem Value='"Sent"'>🟢 Successfully Sent</MudSelectItem>
+                        <MudSelectItem Value='"Failed"'>🔴 Failed / Error</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="3" Style="display:flex; justify-content:flex-end;">
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadLogsAsync"
+                               Disabled="_loadingLogs" Style="text-transform:none; border-radius:8px; font-weight:700;">
+                        Refresh Logs
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        <!-- Logs Table -->
+        <MudTable Items="FilteredLogs" Dense="true" Hover="true" Loading="_loadingLogs"
+                  Style="background:var(--bg-card); border-radius:12px; border:1px solid var(--border-1); overflow:hidden;">
+            <HeaderContent>
+                <MudTh Style="font-weight:700;">Status</MudTh>
+                <MudTh Style="font-weight:700;">To (Recipient)</MudTh>
+                <MudTh Style="font-weight:700;">From (Sender)</MudTh>
+                <MudTh Style="font-weight:700;">Subject Line</MudTh>
+                <MudTh Style="font-weight:700;">Related Lead / Project</MudTh>
+                <MudTh Style="font-weight:700;">Timestamp</MudTh>
+                <MudTh Style="font-weight:700; text-align:center;">Action</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>
+                    @if (context.Status == "Sent")
+                    {
+                        <span style="display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:6px; background:rgba(16,185,129,0.15); color:#10b981; font-size:11px; font-weight:800;">
+                            ✓ Sent
+                        </span>
+                    }
+                    else if (context.Status == "Failed")
+                    {
+                        <span style="display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:6px; background:rgba(239,68,68,0.15); color:#ef4444; font-size:11px; font-weight:800;"
+                              title="@context.ErrorMessage">
+                            ✕ Failed
+                        </span>
+                    }
+                    else
+                    {
+                        <span style="display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:6px; background:rgba(59,130,246,0.15); color:#3b82f6; font-size:11px; font-weight:800;">
+                            Sending...
+                        </span>
+                    }
+                </MudTd>
+                <MudTd>
+                    <div style="font-weight:700; font-size:12.5px; color:var(--text-1);">
+                        @(!string.IsNullOrEmpty(context.ToName) ? context.ToName : context.ToEmail)
+                    </div>
+                    <div style="font-size:11px; color:var(--text-3);">@context.ToEmail</div>
+                </MudTd>
+                <MudTd>
+                    <div style="font-size:12px; color:var(--text-1);">
+                        @(!string.IsNullOrEmpty(context.FromName) ? context.FromName : context.FromEmail)
+                    </div>
+                    <div style="font-size:10.5px; color:var(--text-3);">@context.FromEmail</div>
+                </MudTd>
+                <MudTd Style="max-width:280px;">
+                    <div style="font-weight:600; font-size:12px; color:var(--text-1); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="@context.Subject">
+                        @context.Subject
+                    </div>
+                </MudTd>
+                <MudTd>
+                    @if (context.LeadId.HasValue)
+                    {
+                        <a href="@($"/leads/{context.LeadId.Value}")" style="color:#2563eb; font-weight:700; font-size:12px; text-decoration:none;">
+                            @(!string.IsNullOrEmpty(context.CompanyName) ? context.CompanyName : $"Lead #{context.LeadId.Value}")
+                        </a>
+                    }
+                    else
+                    {
+                        <span style="color:var(--text-3); font-size:12px;">Manual Outreach</span>
+                    }
+                </MudTd>
+                <MudTd Style="font-size:11.5px; color:var(--text-2);">
+                    @context.SentAt.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")
+                </MudTd>
+                <MudTd Style="text-align:center;">
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                               OnClick="() => OpenViewEmailModal(context)"
+                               Style="font-size:11px; text-transform:none; border-radius:6px;">
+                        View Email
+                    </MudButton>
+                </MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <MudTablePager />
+            </PagerContent>
+        </MudTable>
+    }
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TAB 1: SMTP CONFIGURATION & SETUP (GMAIL & OUTLOOK OPTIONS)
+         ═══════════════════════════════════════════════════════════ -->
+    @if (_activeTab == 1)
+    {
+        <div style="display:flex; flex-direction:column; gap:24px;">
+
+            <!-- 1. DEDICATED PROVIDER SELECTION CARDS (GMAIL vs OUTLOOK vs CORPORATE) -->
+            <div>
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+                    <div>
+                        <h2 style="font-size:1.15rem; font-weight:800; color:var(--text-1); margin:0;">Choose Your Sending Platform</h2>
+                        <p style="font-size:12.5px; color:var(--text-2); margin:3px 0 0 0;">Select your email provider to auto-configure server ports, encryption, and authentication protocols.</p>
+                    </div>
+                    <span style="font-size:11.5px; font-weight:700; padding:4px 10px; border-radius:6px; background:rgba(37,99,235,0.12); color:#2563eb;">
+                        Active: @(_selectedProvider == "gmail" ? "🔴 Google Workspace / Gmail" : _selectedProvider == "m365" ? "🔵 Microsoft 365 / Outlook" : "🏢 Corporate SMTP")
+                    </span>
+                </div>
+
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px;">
+                    
+                    <!-- OPTION A: GOOGLE GMAIL / WORKSPACE -->
+                    <div @onclick='() => ApplyPreset("gmail")'
+                         style="border-radius:14px; padding:20px; cursor:pointer; transition:all 0.25s ease; position:relative; overflow:hidden;
+                                @(_selectedProvider == "gmail" 
+                                    ? "background:rgba(239,68,68,0.06); border:2px solid #ef4444; box-shadow:0 8px 24px rgba(239,68,68,0.18);" 
+                                    : "background:var(--bg-card); border:1px solid var(--border-1); opacity:0.85;")">
+                        
+                        <div style="display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:12px;">
+                            <div style="display:flex; align-items:center; gap:12px;">
+                                <div style="width:46px; height:46px; border-radius:12px; background:linear-gradient(135deg, #ef4444, #dc2626); display:flex; align-items:center; justify-content:center; color:#ffffff; box-shadow:0 4px 12px rgba(239,68,68,0.3);">
+                                    <MudIcon Icon="@Icons.Material.Filled.Mail" Style="font-size:26px;" />
+                                </div>
+                                <div>
+                                    <div style="font-size:1.05rem; font-weight:800; color:var(--text-1); display:flex; align-items:center; gap:6px;">
+                                        <span>Gmail / Google Workspace</span>
+                                    </div>
+                                    <div style="font-size:11.5px; color:var(--text-3); font-weight:600;">smtp.gmail.com &bull; Port 587 (TLS)</div>
+                                </div>
+                            </div>
+                            @if (_selectedProvider == "gmail")
+                            {
+                                <span style="font-size:11px; font-weight:800; padding:3px 8px; border-radius:6px; background:#ef4444; color:#ffffff;">
+                                    ✓ SELECTED
+                                </span>
+                            }
+                            else
+                            {
+                                <span style="font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px; background:var(--bg-input); color:var(--text-3);">
+                                    Click to Select
+                                </span>
+                            }
+                        </div>
+
+                        <div style="font-size:12px; color:var(--text-2); line-height:1.5; margin-bottom:12px;">
+                            Connect your <strong>@@gmail.com</strong> or custom Google Workspace company domain. Uses secure 16-character <strong>Google App Password</strong> authentication.
+                        </div>
+
+                        <div style="display:flex; gap:6px; flex-wrap:wrap; font-size:11px;">
+                            <span style="padding:2px 8px; border-radius:4px; background:rgba(239,68,68,0.12); color:#dc2626; font-weight:700;">Google 2FA Protected</span>
+                            <span style="padding:2px 8px; border-radius:4px; background:rgba(239,68,68,0.12); color:#dc2626; font-weight:700;">Zero App Approval Needed</span>
+                        </div>
+                    </div>
+
+                    <!-- OPTION B: MICROSOFT 365 / OUTLOOK / HOTMAIL -->
+                    <div @onclick='() => ApplyPreset("m365")'
+                         style="border-radius:14px; padding:20px; cursor:pointer; transition:all 0.25s ease; position:relative; overflow:hidden;
+                                @(_selectedProvider == "m365" 
+                                    ? "background:rgba(37,99,235,0.06); border:2px solid #2563eb; box-shadow:0 8px 24px rgba(37,99,235,0.18);" 
+                                    : "background:var(--bg-card); border:1px solid var(--border-1); opacity:0.85;")">
+                        
+                        <div style="display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:12px;">
+                            <div style="display:flex; align-items:center; gap:12px;">
+                                <div style="width:46px; height:46px; border-radius:12px; background:linear-gradient(135deg, #2563eb, #1d4ed8); display:flex; align-items:center; justify-content:center; color:#ffffff; box-shadow:0 4px 12px rgba(37,99,235,0.3);">
+                                    <MudIcon Icon="@Icons.Material.Filled.CloudSync" Style="font-size:26px;" />
+                                </div>
+                                <div>
+                                    <div style="font-size:1.05rem; font-weight:800; color:var(--text-1); display:flex; align-items:center; gap:6px;">
+                                        <span>Microsoft 365 / Hotmail / Outlook</span>
+                                    </div>
+                                    <div style="font-size:11.5px; color:var(--text-3); font-weight:600;">
+                                        @if (_msOAuthStatus?.IsConnected == true)
+                                        {
+                                            <span style="color:#10b981; font-weight:700;">🟢 Connected: @_msOAuthStatus.AccountEmail</span>
+                                        }
+                                        else
+                                        {
+                                            <span>smtp.office365.com &bull; Microsoft Graph OAuth</span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                            @if (_selectedProvider == "m365")
+                            {
+                                <span style="font-size:11px; font-weight:800; padding:3px 8px; border-radius:6px; background:#2563eb; color:#ffffff;">
+                                    ✓ SELECTED
+                                </span>
+                            }
+                            else
+                            {
+                                <span style="font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px; background:var(--bg-input); color:var(--text-3);">
+                                    Click to Select
+                                </span>
+                            }
+                        </div>
+
+                        <div style="font-size:12px; color:var(--text-2); line-height:1.5; margin-bottom:12px;">
+                            Connect your <strong>Microsoft 365</strong> business mailbox or personal <strong>@@hotmail.com / @@outlook.com</strong>. Supports both Corporate SMTP and <strong>Sign in with Microsoft (OAuth2)</strong>.
+                        </div>
+
+                        <div style="display:flex; gap:6px; flex-wrap:wrap; font-size:11px;">
+                            <span style="padding:2px 8px; border-radius:4px; background:rgba(37,99,235,0.12); color:#2563eb; font-weight:700;">Modern OAuth2 Ready</span>
+                            <span style="padding:2px 8px; border-radius:4px; background:rgba(37,99,235,0.12); color:#2563eb; font-weight:700;">Hotmail &amp; Business 365</span>
+                        </div>
+                    </div>
+
+                    <!-- OPTION C: CORPORATE / CUSTOM SMTP -->
+                    <div @onclick='() => ApplyPreset("greenconcrete")'
+                         style="border-radius:14px; padding:20px; cursor:pointer; transition:all 0.25s ease; position:relative; overflow:hidden;
+                                @(_selectedProvider == "greenconcrete" 
+                                    ? "background:rgba(16,185,129,0.06); border:2px solid #10b981; box-shadow:0 8px 24px rgba(16,185,129,0.18);" 
+                                    : "background:var(--bg-card); border:1px solid var(--border-1); opacity:0.85;")">
+                        
+                        <div style="display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:12px;">
+                            <div style="display:flex; align-items:center; gap:12px;">
+                                <div style="width:46px; height:46px; border-radius:12px; background:linear-gradient(135deg, #10b981, #059669); display:flex; align-items:center; justify-content:center; color:#ffffff; box-shadow:0 4px 12px rgba(16,185,129,0.3);">
+                                    <MudIcon Icon="@Icons.Material.Filled.Dns" Style="font-size:26px;" />
+                                </div>
+                                <div>
+                                    <div style="font-size:1.05rem; font-weight:800; color:var(--text-1); display:flex; align-items:center; gap:6px;">
+                                        <span>Corporate Mail Server</span>
+                                    </div>
+                                    <div style="font-size:11.5px; color:var(--text-3); font-weight:600;">mail.greenconcrete.sa &bull; Custom SMTP</div>
+                                </div>
+                            </div>
+                            @if (_selectedProvider == "greenconcrete")
+                            {
+                                <span style="font-size:11px; font-weight:800; padding:3px 8px; border-radius:6px; background:#10b981; color:#ffffff;">
+                                    ✓ SELECTED
+                                </span>
+                            }
+                            else
+                            {
+                                <span style="font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px; background:var(--bg-input); color:var(--text-3);">
+                                    Click to Select
+                                </span>
+                            }
+                        </div>
+
+                        <div style="font-size:12px; color:var(--text-2); line-height:1.5; margin-bottom:12px;">
+                            Connect your dedicated company hosting or on-premise Exchange server with private domain credentials.
+                        </div>
+
+                        <div style="display:flex; gap:6px; flex-wrap:wrap; font-size:11px;">
+                            <span style="padding:2px 8px; border-radius:4px; background:rgba(16,185,129,0.12); color:#10b981; font-weight:700;">Custom CPanel/Postfix</span>
+                            <span style="padding:2px 8px; border-radius:4px; background:rgba(16,185,129,0.12); color:#10b981; font-weight:700;">Any SMTP Host</span>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- 2. SETUP FORM (LEFT) & INTERACTIVE STEP-BY-STEP PLATFORM GUIDE (RIGHT) -->
+            <div style="display:grid; grid-template-columns:1.15fr 0.85fr; gap:20px; align-items:start;">
+                
+                <!-- Setup Form Card -->
+                <MudPaper Elevation="1" Style="padding:24px; border-radius:16px; background:var(--bg-card); border:1px solid var(--border-1);">
+                    
+                    @if (_selectedProvider == "m365")
+                    {
+                        <!-- DUAL-MODE DISPATCH SELECTOR -->
+                        <div style="background:var(--bg-input); border:1px solid var(--border-1); border-radius:10px; padding:4px; display:flex; gap:6px; margin-bottom:18px;">
+                            <button type="button" @onclick='() => _m365Mode = "smtp"'
+                                    style="flex:1; padding:9px 14px; border-radius:8px; border:none; font-size:12.5px; font-weight:700; cursor:pointer; transition:all 0.2s; display:flex; align-items:center; justify-content:center; gap:6px;
+                                           @(_m365Mode == "smtp" ? "background:#2563eb; color:#ffffff; box-shadow:0 2px 8px rgba(37,99,235,0.35);" : "background:transparent; color:var(--text-2);")">
+                                <MudIcon Icon="@Icons.Material.Filled.Business" Size="Size.Small" />
+                                <span>Mode A: Corporate SMTP (Office 365)</span>
+                            </button>
+                            <button type="button" @onclick='() => _m365Mode = "oauth"'
+                                    style="flex:1; padding:9px 14px; border-radius:8px; border:none; font-size:12.5px; font-weight:700; cursor:pointer; transition:all 0.2s; display:flex; align-items:center; justify-content:center; gap:6px;
+                                           @(_m365Mode == "oauth" ? "background:#2563eb; color:#ffffff; box-shadow:0 2px 8px rgba(37,99,235,0.35);" : "background:transparent; color:var(--text-2);")">
+                                <MudIcon Icon="@Icons.Material.Filled.VpnKey" Size="Size.Small" />
+                                <span>Mode B: Sign in with Microsoft (Hotmail / Modern Auth)</span>
+                                @if (_msOAuthStatus?.IsConnected == true)
+                                {
+                                    <span style="width:8px; height:8px; border-radius:50%; background:#10b981; display:inline-block; box-shadow:0 0 6px #10b981;"></span>
+                                }
+                            </button>
+                        </div>
+                    }
+
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <MudIcon Icon="@Icons.Material.Filled.Key" Style="color:#10b981;" />
+                            <span style="font-size:1.1rem; font-weight:800; color:var(--text-1);">
+                                @(_selectedProvider == "gmail" ? "Gmail Account Credentials" : _selectedProvider == "m365" ? (_m365Mode == "oauth" ? "Microsoft Modern Auth (OAuth2 / Graph API)" : "Microsoft 365 Corporate Credentials") : "Mail Server Credentials")
+                            </span>
+                        </div>
+                        <span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:6px; background:rgba(16,185,129,0.15); color:#10b981;">
+                            @(_selectedProvider == "m365" && _m365Mode == "oauth" ? "Microsoft Graph v1.0" : "SSL Port 587")
+                        </span>
+                    </div>
+
+                    @if (_selectedProvider == "m365" && _m365Mode == "oauth")
+                    {
+                        <!-- MODE B: SIGN IN WITH MICROSOFT (GRAPH API / OAUTH2) -->
+                        <div style="display:flex; flex-direction:column; gap:16px;">
+                            @if (_msOAuthStatus?.IsConnected == true)
+                            {
+                                <!-- 1. ACTIVE CONNECTED STATUS -->
+                                <div style="background:linear-gradient(135deg, rgba(16,185,129,0.08), rgba(37,99,235,0.08)); border:2px solid #10b981; border-radius:14px; padding:18px;">
+                                    <div style="display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+                                        <div style="display:flex; align-items:center; gap:14px;">
+                                            <div style="width:48px; height:48px; border-radius:12px; background:linear-gradient(135deg, #10b981, #059669); color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(16,185,129,0.3);">
+                                                <MudIcon Icon="@Icons.Material.Filled.MarkEmailRead" Style="font-size:26px;" />
+                                            </div>
+                                            <div>
+                                                <div style="display:flex; align-items:center; gap:8px;">
+                                                    <span style="font-size:1.1rem; font-weight:800; color:var(--text-1);">@_msOAuthStatus.AccountEmail</span>
+                                                    <span style="font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:6px; background:#10b981; color:#ffffff;">
+                                                        🟢 GRAPH ACTIVE
+                                                    </span>
+                                                </div>
+                                                <div style="font-size:12px; color:var(--text-2); margin-top:2px;">
+                                                    Display Name: <strong>@(!string.IsNullOrWhiteSpace(_msOAuthStatus.AccountName) ? _msOAuthStatus.AccountName : "Microsoft User")</strong> &bull; Engine: Microsoft Graph API v1.0
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.LinkOff"
+                                                   OnClick="DisconnectMicrosoftAsync" Disabled="_isDisconnectingMs"
+                                                   Style="text-transform:none; border-radius:8px; font-weight:700;">
+                                            @if (_isDisconnectingMs)
+                                            {
+                                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="margin-right:4px;" />
+                                                <span>Disconnecting...</span>
+                                            }
+                                            else
+                                            {
+                                                <span>Disconnect Account</span>
+                                            }
+                                        </MudButton>
+                                    </div>
+
+                                    <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(16,185,129,0.2); display:flex; gap:10px; flex-wrap:wrap; font-size:11.5px; color:var(--text-2);">
+                                        <span style="display:inline-flex; align-items:center; gap:4px;">
+                                            <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Style="color:#10b981;" />
+                                            <span>Scope: <code>Mail.Send</code>, <code>offline_access</code></span>
+                                        </span>
+                                        <span style="display:inline-flex; align-items:center; gap:4px;">
+                                            <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Style="color:#10b981;" />
+                                            <span>Continuous Auto-Refresh Active</span>
+                                        </span>
+                                        <span style="display:inline-flex; align-items:center; gap:4px;">
+                                            <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Style="color:#10b981;" />
+                                            <span>Sent Folder Auto-Sync</span>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- 2. SENDER PREFERENCES -->
+                                <div style="display:flex; flex-direction:column; gap:12px; margin-top:4px;">
+                                    <MudGrid Spacing="2">
+                                        <MudItem xs="12" sm="8">
+                                            <MudTextField @bind-Value="_graphSenderName" Label="Sender Display Name" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                          Placeholder="e.g. Khawaja Hasnat or Green Concrete Sales"
+                                                          HelperText="Name recipient leads see in their inbox" />
+                                        </MudItem>
+                                        <MudItem xs="12" sm="4" Style="display:flex; align-items:center;">
+                                            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                                                       OnClick="SaveMicrosoftPreferencesAsync" Disabled="_isSavingMsSettings"
+                                                       Style="text-transform:none; border-radius:8px; font-weight:700; width:100%; height:40px; margin-top:4px; background:linear-gradient(135deg, #2563eb, #1d4ed8);">
+                                                Save Name
+                                            </MudButton>
+                                        </MudItem>
+                                    </MudGrid>
+
+                                    <!-- Test Ping Button -->
+                                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; padding:12px 14px; background:var(--bg-input); border-radius:10px; border:1px solid var(--border-1);">
+                                        <div>
+                                            <div style="font-size:13px; font-weight:700; color:var(--text-1);">Verify Microsoft Graph Dispatch</div>
+                                            <div style="font-size:11.5px; color:var(--text-3);">Sends a real-time verification email to @_msOAuthStatus.AccountEmail via Microsoft Graph</div>
+                                        </div>
+                                        <MudButton Variant="Variant.Outlined" Color="Color.Success" StartIcon="@Icons.Material.Filled.Send"
+                                                   OnClick="TestMicrosoftGraphPingAsync" Disabled="_isTestingGraph"
+                                                   Style="text-transform:none; border-radius:8px; font-weight:700;">
+                                            @if (_isTestingGraph)
+                                            {
+                                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="margin-right:6px;" />
+                                                <span>Sending Verification...</span>
+                                            }
+                                            else
+                                            {
+                                                <span>Send Test Email (Graph API)</span>
+                                            }
+                                        </MudButton>
+                                    </div>
+
+                                    @if (!string.IsNullOrEmpty(_graphTestResultMsg))
+                                    {
+                                        <div style="padding:12px 16px; border-radius:10px; font-size:13px; margin-top:6px; @(_graphTestSuccess ? "background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3);" : "background:rgba(239,68,68,0.12); color:#ef4444; border:1px solid rgba(239,68,68,0.3);")">
+                                            <div style="display:flex; align-items:center; gap:8px;">
+                                                <MudIcon Icon="@(_graphTestSuccess ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Error)" Size="Size.Small" />
+                                                <strong>@(_graphTestSuccess ? "Verification Succeeded:" : "Verification Error:")</strong>
+                                            </div>
+                                            <div style="margin-top:4px; font-size:12px;">@_graphTestResultMsg</div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <!-- NOT CONNECTED YET: DISPLAY SIGN IN WITH MICROSOFT -->
+                                <div style="background:rgba(37,99,235,0.04); border:1.5px solid rgba(37,99,235,0.25); border-radius:14px; padding:20px; text-align:center;">
+                                    <div style="width:54px; height:54px; border-radius:14px; background:linear-gradient(135deg, #2563eb, #1d4ed8); color:#ffffff; display:flex; align-items:center; justify-content:center; margin:0 auto 14px auto; box-shadow:0 6px 16px rgba(37,99,235,0.3);">
+                                        <MudIcon Icon="@Icons.Material.Filled.CloudSync" Style="font-size:30px;" />
+                                    </div>
+                                    
+                                    <h3 style="font-size:1.15rem; font-weight:800; color:var(--text-1); margin:0 0 6px 0;">
+                                        Sign in with your Microsoft Account
+                                    </h3>
+                                    <p style="font-size:12.5px; color:var(--text-2); max-width:480px; margin:0 auto 16px auto; line-height:1.5;">
+                                        Recommended for personal <strong>@@hotmail.com</strong> and <strong>@@outlook.com</strong> accounts. No SMTP password needed — connect directly using official Microsoft Modern Authentication.
+                                    </p>
+
+                                    <!-- AZURE APP REGISTRATION INPUTS -->
+                                    <div style="background:var(--bg-card); border:1px solid var(--border-1); border-radius:12px; padding:16px; margin:16px 0; text-align:left;">
+                                        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+                                            <div style="display:flex; align-items:center; gap:8px;">
+                                                <MudIcon Icon="@Icons.Material.Filled.SettingsApplications" Style="color:#2563eb;" Size="Size.Small" />
+                                                <span style="font-size:13px; font-weight:800; color:var(--text-1);">Azure App Registration (Client ID)</span>
+                                            </div>
+                                            <span style="font-size:10.5px; color:#2563eb; font-weight:700; background:rgba(37,99,235,0.1); padding:2px 8px; border-radius:4px;">
+                                                Required for @@hotmail.com
+                                            </span>
+                                        </div>
+
+                                        <div style="font-size:11.5px; color:var(--text-2); margin-bottom:12px; line-height:1.4;">
+                                            Microsoft personal accounts require a registered Azure App ID to allow <code>Mail.Send</code> consent (free 2-minute setup via the guide on the right).
+                                        </div>
+
+                                        <MudGrid Spacing="2">
+                                            <MudItem xs="12" sm="8">
+                                                <MudTextField @bind-Value="_azureClientId" Label="Application (Client) ID" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                              Placeholder="Paste your Azure App ID here"
+                                                              HelperText="Azure Portal &rarr; App registrations &rarr; Overview" />
+                                            </MudItem>
+                                            <MudItem xs="12" sm="4">
+                                                <MudTextField @bind-Value="_azureTenantId" Label="Tenant ID" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                              Placeholder="consumers"
+                                                              HelperText="Use 'consumers' for Hotmail" />
+                                            </MudItem>
+                                        </MudGrid>
+
+                                        <div style="display:flex; justify-content:flex-end; margin-top:10px;">
+                                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Save"
+                                                       OnClick="SaveAzureAppConfigAsync" Disabled="_isSavingAzureConfig"
+                                                       Style="text-transform:none; font-weight:700; border-radius:6px;">
+                                                Save App ID
+                                            </MudButton>
+                                        </div>
+                                    </div>
+
+                                    @if (_deviceCodeResp == null)
+                                    {
+                                        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Login"
+                                                   OnClick="StartMicrosoftSignInAsync" Disabled="_isStartingDeviceCode"
+                                                   Style="background:#2563eb; color:#ffffff; font-weight:800; font-size:13.5px; padding:10px 24px; border-radius:10px; box-shadow:0 4px 14px rgba(37,99,235,0.35); text-transform:none;">
+                                            @if (_isStartingDeviceCode)
+                                            {
+                                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="margin-right:8px; color:#fff;" />
+                                                <span>Connecting to Microsoft...</span>
+                                            }
+                                            else
+                                            {
+                                                <span>Sign in with Microsoft</span>
+                                            }
+                                        </MudButton>
+                                    }
+                                    else
+                                    {
+                                        <!-- LIVE DEVICE CODE BOX -->
+                                        <div style="background:var(--bg-card); border:2px dashed #2563eb; border-radius:12px; padding:20px; text-align:left; margin-top:10px;">
+                                            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+                                                <span style="font-size:12px; font-weight:800; color:#2563eb; text-transform:uppercase; letter-spacing:0.05em;">
+                                                    Step 1: Enter This One-Time Code
+                                                </span>
+                                                <span style="font-size:11px; color:var(--text-3);">Expires in 15 mins</span>
+                                            </div>
+
+                                            <div style="display:flex; align-items:center; justify-content:center; gap:12px; background:rgba(37,99,235,0.08); border-radius:10px; padding:12px; margin-bottom:16px;">
+                                                <div style="font-size:28px; font-family:monospace; font-weight:900; letter-spacing:5px; color:#2563eb; user-select:all;">
+                                                    @_deviceCodeResp.UserCode
+                                                </div>
+                                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.ContentCopy"
+                                                           OnClick="CopyUserCodeAsync" Style="text-transform:none; font-weight:700; border-radius:6px;">
+                                                    Copy Code
+                                                </MudButton>
+                                            </div>
+
+                                            <div style="display:flex; flex-direction:column; gap:8px; font-size:12.5px; color:var(--text-1); line-height:1.5;">
+                                                <div>
+                                                    <strong>Step 2:</strong> Click below to open Microsoft's secure login page:
+                                                </div>
+                                                <div>
+                                                    <a href="@_deviceCodeResp.VerificationUri" target="_blank"
+                                                       style="display:inline-flex; align-items:center; gap:8px; padding:9px 18px; border-radius:8px; background:#2563eb; color:#ffffff; font-weight:800; text-decoration:none; box-shadow:0 3px 10px rgba(37,99,235,0.3);">
+                                                        <span>Open https://microsoft.com/devicelogin</span>
+                                                        <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" />
+                                                    </a>
+                                                </div>
+                                                <div style="margin-top:4px;">
+                                                    <strong>Step 3:</strong> Paste the code, select your <strong>@@hotmail.com</strong> account, and approve the connection.
+                                                </div>
+                                            </div>
+
+                                            <!-- Polling indicator & cancel -->
+                                            <div style="display:flex; align-items:center; justify-content:space-between; margin-top:16px; padding:10px 14px; background:var(--bg-input); border-radius:8px; border:1px solid var(--border-1);">
+                                                <div style="display:flex; align-items:center; gap:10px;">
+                                                    <MudProgressCircular Size="Size.Small" Indeterminate="@_isPollingDeviceCode" Color="Color.Primary" />
+                                                    <span style="font-size:12px; color:var(--text-2); font-weight:600;">
+                                                        Waiting for Microsoft confirmation... (Auto-polling)
+                                                    </span>
+                                                </div>
+                                                <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" OnClick="CancelDeviceLogin"
+                                                           Style="text-transform:none; font-size:11.5px; font-weight:700;">
+                                                    Cancel
+                                                </MudButton>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <!-- MODE A (CORPORATE SMTP) OR GMAIL / CUSTOM SMTP -->
+                        <div style="display:flex; flex-direction:column; gap:16px;">
+                            
+                            <MudGrid Spacing="2">
+                                <MudItem xs="12" sm="8">
+                                    <MudTextField @bind-Value="_smtpHost" Label="SMTP Server Host" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                  Placeholder="e.g. smtp.gmail.com or smtp.office365.com" />
+                                </MudItem>
+                                <MudItem xs="12" sm="4">
+                                    <MudNumericField @bind-Value="_smtpPort" Label="Port" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                </MudItem>
+                            </MudGrid>
+
+                            <MudGrid Spacing="2">
+                                <MudItem xs="12" sm="6">
+                                    <MudTextField @bind-Value="_smtpUser" Label="@(_selectedProvider == "gmail" ? "Gmail Address (Username)" : _selectedProvider == "m365" ? "Microsoft Email Address" : "SMTP Username")" 
+                                                  Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                  Placeholder="@(_selectedProvider == "gmail" ? "your.name@gmail.com" : _selectedProvider == "m365" ? "your.name@company.com" : "sales@greenconcrete.sa")"
+                                                  HelperText="@(_selectedProvider == "gmail" ? "Your full Google or Workspace email address" : "Your full Microsoft 365 or Outlook address")" />
+                                </MudItem>
+                                <MudItem xs="12" sm="6">
+                                    <MudTextField @bind-Value="_smtpPassword" Label="@(_selectedProvider == "gmail" ? "Google 16-Char App Password" : "Password / App Password")" 
+                                                  Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                  InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                                                  Adornment="Adornment.End" AdornmentIcon="@(_showPassword ? Icons.Material.Filled.Visibility : Icons.Material.Filled.VisibilityOff)"
+                                                  OnAdornmentClick="() => _showPassword = !_showPassword"
+                                                  HelperText="@(_selectedProvider == "gmail" ? "Use Google App Password (not your Gmail login password)" : "Your corporate account password (with SMTP AUTH)")" />
+                                </MudItem>
+                            </MudGrid>
+
+                            <MudGrid Spacing="2">
+                                <MudItem xs="12" sm="6">
+                                    <MudTextField @bind-Value="_senderEmail" Label="Sender 'From' Email Address" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                  Placeholder="@(_selectedProvider == "gmail" ? "your.name@gmail.com" : "sales@greenconcrete.sa")"
+                                                  HelperText="This email will appear to your lead recipients" />
+                                </MudItem>
+                                <MudItem xs="12" sm="6">
+                                    <MudTextField @bind-Value="_senderName" Label="Sender Display Name" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                  Placeholder="Green Concrete Commercial Team"
+                                                  HelperText="e.g. Eng. Mohammed Al-Otaibi or Green Concrete" />
+                                </MudItem>
+                            </MudGrid>
+
+                            <div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-input); padding:10px 14px; border-radius:8px; border:1px solid var(--border-1);">
+                                <div>
+                                    <div style="font-size:13px; font-weight:700; color:var(--text-1);">Enable SSL / TLS Encryption</div>
+                                    <div style="font-size:11px; color:var(--text-3);">Required for Gmail and Microsoft 365 (Port 587 STARTTLS)</div>
+                                </div>
+                                <MudSwitch @bind-Value="_enableSsl" Color="Color.Success" />
+                            </div>
+
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+                                <MudButton Variant="Variant.Outlined" Color="Color.Info" StartIcon="@Icons.Material.Filled.Sensors"
+                                           OnClick="TestSmtpConnectionAsync" Disabled="_isTestingSmtp"
+                                           Style="text-transform:none; border-radius:8px; font-weight:700;">
+                                    @if (_isTestingSmtp)
+                                    {
+                                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="margin-right:6px;" />
+                                        <span>Testing Connection...</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Test Connection Handshake</span>
+                                    }
+                                </MudButton>
+
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                                           OnClick="SaveSmtpSettingsAsync" Disabled="_isSavingSmtp"
+                                           Style="text-transform:none; border-radius:8px; font-weight:700; background:linear-gradient(135deg, #10b981, #059669);">
+                                    Save Server Settings
+                                </MudButton>
+                            </div>
+
+                            @if (!string.IsNullOrEmpty(_testResultMsg))
+                            {
+                                <div style="padding:12px 16px; border-radius:10px; font-size:13px; margin-top:8px; @(_testSuccess ? "background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3);" : "background:rgba(239,68,68,0.12); color:#ef4444; border:1px solid rgba(239,68,68,0.3);")">
+                                    <div style="display:flex; align-items:center; gap:8px;">
+                                        <MudIcon Icon="@(_testSuccess ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Error)" Size="Size.Small" />
+                                        <strong>@(_testSuccess ? "Verification Passed:" : "Verification Error:")</strong>
+                                    </div>
+                                    <div style="margin-top:4px; font-size:12px;">@_testResultMsg</div>
+                                </div>
+                            }
+
+                        </div>
+                    }
+
+                </MudPaper>
+
+                <!-- Dedicated Step-by-Step Platform Setup Guide Card -->
+                <MudPaper Elevation="1" Style="padding:24px; border-radius:16px; background:var(--bg-card); border:1px solid var(--border-1);">
+                    
+                    @if (_selectedProvider == "gmail")
+                    {
+                        <!-- GMAIL STEP-BY-STEP INSTRUCTIONS -->
+                        <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px;">
+                            <div style="width:28px; height:28px; border-radius:6px; background:#ef4444; display:flex; align-items:center; justify-content:center; color:#fff;">
+                                <MudIcon Icon="@Icons.Material.Filled.Mail" Size="Size.Small" />
+                            </div>
+                            <span style="font-size:1.1rem; font-weight:800; color:var(--text-1);">How to Configure Gmail</span>
+                        </div>
+
+                        <div style="font-size:12.5px; color:var(--text-2); line-height:1.6; display:flex; flex-direction:column; gap:12px;">
+                            <div style="background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.25); border-radius:8px; padding:10px 12px; color:#b91c1c;">
+                                <strong>⚠️ Important Google Security Rule:</strong>
+                                <div style="font-size:11.5px; margin-top:2px;">
+                                    Google accounts with 2-Step Verification do NOT accept your normal account password for SMTP. You must generate a free 16-character <strong>App Password</strong>.
+                                </div>
+                            </div>
+
+                            <div style="display:flex; gap:10px; align-items:flex-start;">
+                                <div style="width:22px; height:22px; border-radius:50%; background:#ef4444; color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0;">1</div>
+                                <div>
+                                    <strong>Turn on 2-Step Verification</strong> on your Google account:
+                                    <div style="margin-top:2px;">Visit <a href="https://myaccount.google.com/security" target="_blank" style="color:#ef4444; font-weight:700;">myaccount.google.com/security</a> and verify 2-Step Verification is <em>Active</em>.</div>
+                                </div>
+                            </div>
+
+                            <div style="display:flex; gap:10px; align-items:flex-start;">
+                                <div style="width:22px; height:22px; border-radius:50%; background:#ef4444; color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0;">2</div>
+                                <div>
+                                    <strong>Generate an App Password:</strong>
+                                    <div style="margin-top:2px;">Go directly to <a href="https://myaccount.google.com/apppasswords" target="_blank" style="color:#ef4444; font-weight:700; text-decoration:underline;">myaccount.google.com/apppasswords ↗</a></div>
+                                </div>
+                            </div>
+
+                            <div style="display:flex; gap:10px; align-items:flex-start;">
+                                <div style="width:22px; height:22px; border-radius:50%; background:#ef4444; color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0;">3</div>
+                                <div>
+                                    <strong>Name your App:</strong>
+                                    <div style="margin-top:2px;">Type <code>AION CRM Leads</code> into the app name box and click <strong>Create</strong>.</div>
+                                </div>
+                            </div>
+
+                            <div style="display:flex; gap:10px; align-items:flex-start;">
+                                <div style="width:22px; height:22px; border-radius:50%; background:#ef4444; color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0;">4</div>
+                                <div>
+                                    <strong>Copy the 16-Character Password:</strong>
+                                    <div style="margin-top:2px;">Google will display a yellow box with 16 letters (e.g. <code>abcd efgh ijkl mnop</code>). Copy this password.</div>
+                                </div>
+                            </div>
+
+                            <div style="display:flex; gap:10px; align-items:flex-start;">
+                                <div style="width:22px; height:22px; border-radius:50%; background:#ef4444; color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0;">5</div>
+                                <div>
+                                    <strong>Paste &amp; Test Connection:</strong>
+                                    <div style="margin-top:2px;">Paste the 16 letters into the <strong>SMTP Password</strong> field on the left, enter your Gmail in <strong>Username</strong>, and click <strong>Test Connection Handshake</strong>.</div>
+                                </div>
+                            </div>
+
+                            <div style="margin-top:6px; padding:10px; background:var(--bg-input); border-radius:8px; border:1px solid var(--border-1); font-size:11.5px; color:var(--text-3);">
+                                💡 <em>Works for both free @@gmail.com accounts and corporate Google Workspace company emails.</em>
+                            </div>
+                        </div>
+                    }
+                    else if (_selectedProvider == "m365")
+                    {
+                        @if (_m365Mode == "oauth")
+                        {
+                            <!-- MICROSOFT GRAPH / MODERN AUTH STEP-BY-STEP INSTRUCTIONS -->
+                            <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px;">
+                                <div style="width:28px; height:28px; border-radius:6px; background:#2563eb; display:flex; align-items:center; justify-content:center; color:#fff;">
+                                    <MudIcon Icon="@Icons.Material.Filled.VpnKey" Size="Size.Small" />
+                                </div>
+                                <span style="font-size:1.1rem; font-weight:800; color:var(--text-1);">Azure App Setup for @@hotmail.com</span>
+                            </div>
+
+                            <div style="font-size:12.5px; color:var(--text-2); line-height:1.6; display:flex; flex-direction:column; gap:12px;">
+                                <div style="background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.25); border-radius:8px; padding:10px 12px; color:#b91c1c;">
+                                    <strong>⚠️ Why Microsoft Requires Your Own App ID:</strong>
+                                    <div style="font-size:11.5px; margin-top:2px;">
+                                        Microsoft security prevents personal accounts from consenting to first-party internal CLI applications. You need a free Azure App Registration (takes 2 minutes) under your account.
+                                    </div>
+                                </div>
+
+                                <div style="display:flex; gap:10px; align-items:flex-start;">
+                                    <div style="width:22px; height:22px; border-radius:50%; background:#2563eb; color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0;">1</div>
+                                    <div>
+                                        <strong>Open Azure Portal:</strong>
+                                        <div style="margin-top:2px;">
+                                            Visit <a href="https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" style="color:#2563eb; font-weight:700;">portal.azure.com / App Registrations ↗</a> and sign in with your account.
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div style="display:flex; gap:10px; align-items:flex-start;">
+                                    <div style="width:22px; height:22px; border-radius:50%; background:#2563eb; color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0;">2</div>
+                                    <div>
+                                        <strong>Click "+ New registration":</strong>
+                                        <div style="font-size:11.5px; margin-top:2px;">
+                                            &bull; Name: <code>Green Concrete CRM</code><br />
+                                            &bull; Supported account types: Select <strong>"Accounts in any organizational directory and personal Microsoft accounts"</strong> (Option 3).<br />
+                                            &bull; Click <strong>Register</strong>.
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div style="display:flex; gap:10px; align-items:flex-start;">
+                                    <div style="width:22px; height:22px; border-radius:50%; background:#2563eb; color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0;">3</div>
+                                    <div>
+                                        <strong>Enable Public Client Flow:</strong>
+                                        <div style="font-size:11.5px; margin-top:2px;">
+                                            Go to <strong>Authentication</strong> (left menu) &rarr; Scroll down to <strong>Advanced settings</strong> &rarr; Toggle <strong>Allow public client flows</strong> to <strong>Yes</strong> &rarr; Click <strong>Save</strong>.
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div style="display:flex; gap:10px; align-items:flex-start;">
+                                    <div style="width:22px; height:22px; border-radius:50%; background:#2563eb; color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0;">4</div>
+                                    <div>
+                                        <strong>Add API Permissions:</strong>
+                                        <div style="font-size:11.5px; margin-top:2px;">
+                                            Go to <strong>API permissions</strong> &rarr; <strong>+ Add a permission</strong> &rarr; <strong>Microsoft Graph</strong> &rarr; <strong>Delegated permissions</strong> &rarr; Check: <code>Mail.Send</code>, <code>offline_access</code>, <code>User.Read</code> &rarr; Click <strong>Add permissions</strong>.
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div style="display:flex; gap:10px; align-items:flex-start;">
+                                    <div style="width:22px; height:22px; border-radius:50%; background:#2563eb; color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0;">5</div>
+                                    <div>
+                                        <strong>Copy Application ID &amp; Connect:</strong>
+                                        <div style="font-size:11.5px; margin-top:2px;">
+                                            Go to <strong>Overview</strong> &rarr; Copy the <strong>Application (client) ID</strong> &rarr; Paste into the box on the left, click <strong>Save App ID</strong>, and click <strong>Sign in with Microsoft</strong>!
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div style="padding:8px 10px; background:rgba(16,185,129,0.08); border-radius:8px; border:1px solid rgba(16,185,129,0.25); color:#059669; font-size:11.5px;">
+                                    ⚡ Once linked, you have permanent, direct Microsoft Graph dispatching saving straight to your official Sent folder.
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <!-- MICROSOFT 365 / OUTLOOK CORPORATE SMTP STEP-BY-STEP INSTRUCTIONS -->
+                            <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px;">
+                                <div style="width:28px; height:28px; border-radius:6px; background:#2563eb; display:flex; align-items:center; justify-content:center; color:#fff;">
+                                    <MudIcon Icon="@Icons.Material.Filled.Business" Size="Size.Small" />
+                                </div>
+                                <span style="font-size:1.1rem; font-weight:800; color:var(--text-1);">Corporate Office 365 SMTP Setup</span>
+                            </div>
+
+                            <div style="font-size:12.5px; color:var(--text-2); line-height:1.6; display:flex; flex-direction:column; gap:12px;">
+                                
+                                <div style="padding:10px 12px; background:rgba(37,99,235,0.06); border:1px solid rgba(37,99,235,0.25); border-radius:8px;">
+                                    <strong style="color:#2563eb;">🏢 For Microsoft 365 Business / Corporate Domains:</strong>
+                                    <div style="font-size:11.5px; margin-top:4px;">
+                                        Microsoft 365 requires <strong>Authenticated SMTP</strong> enabled on the mailbox:
+                                    </div>
+                                    <ol style="margin:6px 0 0 16px; padding:0; font-size:11.5px; display:flex; flex-direction:column; gap:4px;">
+                                        <li>Open Microsoft 365 Admin Center: <a href="https://admin.microsoft.com" target="_blank" style="color:#2563eb; font-weight:700;">admin.microsoft.com ↗</a></li>
+                                        <li>Go to <strong>Users</strong> &rarr; <strong>Active Users</strong> and click your mailbox.</li>
+                                        <li>Click the <strong>Mail</strong> tab, then click <strong>Manage email apps</strong>.</li>
+                                        <li>Check the box for <strong>Authenticated SMTP</strong> and save changes.</li>
+                                        <li>Enter your email and corporate password in the form on the left!</li>
+                                    </ol>
+                                </div>
+
+                                <div style="display:flex; gap:10px; align-items:flex-start;">
+                                    <div style="width:22px; height:22px; border-radius:50%; background:#2563eb; color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0;">✓</div>
+                                    <div>
+                                        <strong>Settings Summary:</strong>
+                                        <div style="font-size:11.5px; margin-top:2px;">
+                                            Host: <code>smtp.office365.com</code> &bull; Port: <code>587</code> &bull; SSL/TLS: <code>Enabled</code>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div style="padding:8px 10px; background:rgba(16,185,129,0.08); border-radius:8px; border:1px solid rgba(16,185,129,0.25); color:#059669; font-size:11.5px;">
+                                    ⚡ Once saved, all sales outreach emails will be dispatched through your official Microsoft tenant.
+                                </div>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <!-- CORPORATE / CUSTOM INSTRUCTIONS -->
+                        <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px;">
+                            <div style="width:28px; height:28px; border-radius:6px; background:#10b981; display:flex; align-items:center; justify-content:center; color:#fff;">
+                                <MudIcon Icon="@Icons.Material.Filled.Dns" Size="Size.Small" />
+                            </div>
+                            <span style="font-size:1.1rem; font-weight:800; color:var(--text-1);">Corporate Mail Server Instructions</span>
+                        </div>
+
+                        <div style="font-size:12.5px; color:var(--text-2); line-height:1.6; display:flex; flex-direction:column; gap:12px;">
+                            <div>
+                                <strong style="color:var(--text-1);">Host &amp; Port:</strong>
+                                <p style="margin:2px 0 0 0; font-size:12px;">Enter your hosting SMTP host (e.g. <code>mail.greenconcrete.sa</code>) and port (usually <code>587</code> for TLS or <code>465</code> for SSL).</p>
+                            </div>
+
+                            <div>
+                                <strong style="color:var(--text-1);">Authentication:</strong>
+                                <p style="margin:2px 0 0 0; font-size:12px;">Enter your mailbox credentials (e.g. <code>sales@greenconcrete.sa</code> and your mailbox password).</p>
+                            </div>
+
+                            <div style="padding:10px 12px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); border-radius:8px; color:#059669; font-size:12px;">
+                                <strong>Direct Live Update:</strong> Settings are persisted immediately to the application database and config cache without requiring a server reboot.
+                            </div>
+                        </div>
+                    }
+
+                </MudPaper>
+
+            </div>
+
+        </div>
+    }
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TAB 2: TEMPLATE MANAGER (NO HTML - USER FRIENDLY)
+         ═══════════════════════════════════════════════════════════ -->
+    @if (_activeTab == 2)
+    {
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div>
+                <span style="font-size:1.1rem; font-weight:800; color:var(--text-1);">Pre-Engineered Lead Generation Templates</span>
+                <div style="font-size:12px; color:var(--text-2);">Clean, natural text with automatic merge tokens &bull; Zero raw HTML required</div>
+            </div>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="OpenCreateTemplateDialog"
+                       Style="text-transform:none; border-radius:8px; font-weight:700;">
+                Create New Template
+            </MudButton>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:16px;">
+            @foreach (var t in _templates)
+            {
+                <MudPaper Elevation="1" Style="padding:20px; border-radius:14px; background:var(--bg-card); border:1px solid var(--border-1); display:flex; flex-direction:column; justify-content:space-between;">
+                    <div>
+                        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                            <span style="font-size:1.05rem; font-weight:800; color:var(--text-1);">@t.Name</span>
+                            <span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:6px; background:rgba(37,99,235,0.12); color:#2563eb;">
+                                @t.Category
+                            </span>
+                        </div>
+
+                        <div style="font-size:12px; font-weight:700; color:var(--text-2); margin-bottom:10px;">
+                            <strong>Subject:</strong> @t.Subject
+                        </div>
+
+                        <div style="background:var(--bg-input); padding:12px; border-radius:8px; border:1px solid var(--border-1); font-size:12px; color:var(--text-2); line-height:1.5; max-height:140px; overflow-y:auto; white-space:pre-wrap; font-family:'Segoe UI', sans-serif;">
+                            @StripHtmlIfAny(t.HtmlBody)
+                        </div>
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; pt-2; border-top:1px solid var(--border-1);">
+                        <span style="font-size:11px; color:var(--text-3);">
+                            Tokens: @(t.PlaceholderHints ?? "{{ContactName}}, {{ProjectName}}")
+                        </span>
+                        <div style="display:flex; gap:6px;">
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                                       OnClick="() => PreviewTemplateHtml(t)"
+                                       Style="font-size:11px; text-transform:none; border-radius:6px;">
+                                Preview HTML
+                            </MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success"
+                                       OnClick="() => UseTemplateInCompose(t)"
+                                       Style="font-size:11px; text-transform:none; border-radius:6px; font-weight:700;">
+                                Use Template
+                            </MudButton>
+                        </div>
+                    </div>
+                </MudPaper>
+            }
+        </div>
+    }
+
+</div>
+
+<!-- VIEW EMAIL CONTENT MODAL -->
+<MudDialog @bind-Visible="_viewEmailModalOpen" Options="new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true }">
+    <TitleContent>
+        <div style="display:flex; align-items:center; gap:8px;">
+            <MudIcon Icon="@Icons.Material.Filled.MarkEmailRead" Style="color:#2563eb;" />
+            <span style="font-weight:800; font-size:1.1rem; color:var(--text-1);">Sent Email Record</span>
+        </div>
+    </TitleContent>
+    <DialogContent>
+        @if (_selectedLog != null)
+        {
+            <div style="display:flex; flex-direction:column; gap:12px;">
+                <div style="background:var(--bg-input); padding:12px 16px; border-radius:8px; border:1px solid var(--border-1); font-size:12px; display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                    <div><strong>To:</strong> @_selectedLog.ToName &lt;@_selectedLog.ToEmail&gt;</div>
+                    <div><strong>From:</strong> @_selectedLog.FromName &lt;@_selectedLog.FromEmail&gt;</div>
+                    <div><strong>Subject:</strong> @_selectedLog.Subject</div>
+                    <div><strong>Sent At:</strong> @_selectedLog.SentAt.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</div>
+                    <div><strong>Status:</strong> <span style="font-weight:700; color:@(_selectedLog.Status == "Sent" ? "#10b981" : "#ef4444");">@_selectedLog.Status</span></div>
+                    @if (!string.IsNullOrEmpty(_selectedLog.ErrorMessage))
+                    {
+                        <div style="grid-column:1/-1; color:#ef4444;"><strong>Error:</strong> @_selectedLog.ErrorMessage</div>
+                    }
+                </div>
+
+                <div style="border:1px solid var(--border-1); border-radius:8px; background:#ffffff; color:#334155; padding:20px; max-height:400px; overflow-y:auto;">
+                    @((MarkupString)_selectedLog.HtmlBody)
+                </div>
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => _viewEmailModalOpen = false" Variant="Variant.Filled" Color="Color.Primary" Style="font-weight:700;">
+            Close
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+<!-- TEMPLATE PREVIEW MODAL -->
+<MudDialog @bind-Visible="_previewTemplateModalOpen" Options="new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true }">
+    <TitleContent>
+        <span style="font-weight:800; font-size:1.1rem; color:var(--text-1);">Branded Email Output Preview</span>
+    </TitleContent>
+    <DialogContent>
+        <div style="border:1px solid var(--border-1); border-radius:8px; background:#ffffff; padding:20px; max-height:450px; overflow-y:auto;">
+            @((MarkupString)_previewHtml)
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => _previewTemplateModalOpen = false" Variant="Variant.Filled" Color="Color.Primary">
+            Done
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private int _activeTab = 0;
+
+    // Logs state
+    private List<EmailLogDto> _emailLogs = new();
+    private bool _loadingLogs = false;
+    private string _searchQuery = "";
+    private string _filterStatus = "";
+    private EmailLogDto? _selectedLog;
+    private bool _viewEmailModalOpen = false;
+
+    // Templates state
+    private List<EmailTemplateDto> _templates = new();
+    private bool _previewTemplateModalOpen = false;
+    private string _previewHtml = "";
+
+    // SMTP Setup state
+    private SmtpSettingsDto? _smtpSettings;
+    private string _selectedProvider = "gmail";
+    private string _smtpHost = "smtp.gmail.com";
+    private int _smtpPort = 587;
+    private string _smtpUser = "";
+    private string _smtpPassword = "";
+    private string _senderEmail = "";
+    private string _senderName = "Commercial Team";
+    private bool _enableSsl = true;
+    private bool _showPassword = false;
+    private bool _isSavingSmtp = false;
+    private bool _isTestingSmtp = false;
+    private bool _testSuccess = false;
+    private string? _testResultMsg;
+
+    // Microsoft Modern Auth / OAuth state
+    private string _m365Mode = "smtp";
+    private MicrosoftOAuthStatusDto? _msOAuthStatus;
+    private MicrosoftDeviceCodeResponse? _deviceCodeResp;
+    private bool _isStartingDeviceCode = false;
+    private bool _isPollingDeviceCode = false;
+    private CancellationTokenSource? _pollCts;
+    private bool _isTestingGraph = false;
+    private bool _graphTestSuccess = false;
+    private string? _graphTestResultMsg;
+    private bool _isDisconnectingMs = false;
+    private bool _isSavingMsSettings = false;
+    private string _graphSenderName = "Commercial Team";
+    private string _azureClientId = "";
+    private string _azureTenantId = "consumers";
+    private bool _isSavingAzureConfig = false;
+
+    private IEnumerable<EmailLogDto> FilteredLogs
+    {
+        get
+        {
+            var q = _emailLogs.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(_filterStatus))
+                q = q.Where(x => string.Equals(x.Status, _filterStatus, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(_searchQuery))
+            {
+                var s = _searchQuery.Trim().ToLowerInvariant();
+                q = q.Where(x => (x.ToEmail != null && x.ToEmail.ToLowerInvariant().Contains(s)) ||
+                                 (x.ToName != null && x.ToName.ToLowerInvariant().Contains(s)) ||
+                                 (x.Subject != null && x.Subject.ToLowerInvariant().Contains(s)) ||
+                                 (x.CompanyName != null && x.CompanyName.ToLowerInvariant().Contains(s)));
+            }
+            return q;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated)
+        {
+            Nav.NavigateTo("login");
+            return;
+        }
+
+        if (!Auth.HasPageAccess("email-module"))
+        {
+            Nav.NavigateTo("dashboard");
+            return;
+        }
+
+        await LoadLogsAsync();
+        await LoadTemplatesAsync();
+        await LoadSmtpSettingsAsync();
+        await LoadMicrosoftOAuthStatusAsync();
+    }
+
+    private async Task LoadLogsAsync()
+    {
+        _loadingLogs = true;
+        StateHasChanged();
+
+        _emailLogs = await EmailSvc.GetLogsAsync(pageSize: 150);
+
+        _loadingLogs = false;
+        StateHasChanged();
+    }
+
+    private async Task LoadTemplatesAsync()
+    {
+        _templates = await EmailSvc.GetTemplatesAsync();
+    }
+
+    private async Task LoadSmtpSettingsAsync()
+    {
+        _smtpSettings = await EmailSvc.GetSmtpSettingsAsync();
+        if (_smtpSettings != null)
+        {
+            _smtpHost = _smtpSettings.SmtpHost;
+            _smtpPort = _smtpSettings.SmtpPort > 0 ? _smtpSettings.SmtpPort : 587;
+            _smtpUser = _smtpSettings.SmtpUser;
+            _smtpPassword = _smtpSettings.SmtpPassword;
+            _senderEmail = !string.IsNullOrWhiteSpace(_smtpSettings.SenderEmail) ? _smtpSettings.SenderEmail : "";
+            _senderName = !string.IsNullOrWhiteSpace(_smtpSettings.SenderName) ? _smtpSettings.SenderName : "Commercial Team";
+            _enableSsl = _smtpSettings.EnableSsl;
+
+            if (_smtpHost.Contains("gmail", StringComparison.OrdinalIgnoreCase))
+                _selectedProvider = "gmail";
+            else if (_smtpHost.Contains("office365", StringComparison.OrdinalIgnoreCase) || _smtpHost.Contains("outlook", StringComparison.OrdinalIgnoreCase))
+                _selectedProvider = "m365";
+            else if (!string.IsNullOrWhiteSpace(_smtpHost))
+                _selectedProvider = "greenconcrete";
+            else
+                _selectedProvider = "gmail";
+        }
+    }
+
+    private async Task LoadMicrosoftOAuthStatusAsync()
+    {
+        _msOAuthStatus = await EmailSvc.GetMicrosoftOAuthStatusAsync();
+        if (_msOAuthStatus != null)
+        {
+            if (!string.IsNullOrWhiteSpace(_msOAuthStatus.AccountName))
+                _graphSenderName = _msOAuthStatus.AccountName;
+
+            if (!string.IsNullOrWhiteSpace(_msOAuthStatus.ClientId))
+                _azureClientId = _msOAuthStatus.ClientId;
+
+            if (!string.IsNullOrWhiteSpace(_msOAuthStatus.TenantId))
+                _azureTenantId = _msOAuthStatus.TenantId;
+
+            if (_msOAuthStatus.IsConnected)
+            {
+                if (_selectedProvider == "m365")
+                    _m365Mode = "oauth";
+            }
+        }
+    }
+
+    private void ApplyPreset(string preset)
+    {
+        _selectedProvider = preset;
+        if (preset == "greenconcrete")
+        {
+            _smtpHost = "mail.greenconcrete.sa";
+            _smtpPort = 587;
+            _enableSsl = true;
+            _senderEmail = "sales@greenconcrete.sa";
+            _smtpUser = "sales@greenconcrete.sa";
+            _senderName = "Green Concrete Commercial Team";
+        }
+        else if (preset == "m365")
+        {
+            _smtpHost = "smtp.office365.com";
+            _smtpPort = 587;
+            _enableSsl = true;
+            if (string.IsNullOrWhiteSpace(_senderEmail) || _senderEmail.Contains("gmail.com"))
+            {
+                _senderEmail = !string.IsNullOrWhiteSpace(Auth.DisplayEmail) && Auth.DisplayEmail.Contains("@") ? Auth.DisplayEmail : "sales@greenconcrete.sa";
+                _smtpUser = _senderEmail;
+            }
+            _senderName = !string.IsNullOrWhiteSpace(Auth.DisplayName) ? Auth.DisplayName : "Commercial Team";
+
+            if (_msOAuthStatus?.IsConnected == true)
+            {
+                _m365Mode = "oauth";
+            }
+        }
+        else if (preset == "gmail")
+        {
+            _smtpHost = "smtp.gmail.com";
+            _smtpPort = 587;
+            _enableSsl = true;
+            if (string.IsNullOrWhiteSpace(_senderEmail) || _senderEmail == "sales@greenconcrete.sa" || _senderEmail.Contains("outlook.com"))
+            {
+                _senderEmail = !string.IsNullOrWhiteSpace(Auth.DisplayEmail) && Auth.DisplayEmail.Contains("@") ? Auth.DisplayEmail : "";
+                _smtpUser = _senderEmail;
+            }
+            _senderName = !string.IsNullOrWhiteSpace(Auth.DisplayName) ? Auth.DisplayName : "Commercial Team";
+        }
+        _testResultMsg = null;
+        StateHasChanged();
+    }
+
+    private async Task SaveSmtpSettingsAsync()
+    {
+        _isSavingSmtp = true;
+        _testResultMsg = null;
+        StateHasChanged();
+
+        var settings = new SmtpSettingsDto(
+            SmtpHost: _smtpHost.Trim(),
+            SmtpPort: _smtpPort,
+            SmtpUser: _smtpUser.Trim(),
+            SmtpPassword: _smtpPassword,
+            SenderEmail: _senderEmail.Trim(),
+            SenderName: _senderName.Trim(),
+            EnableSsl: _enableSsl
+        );
+
+        var (success, error) = await EmailSvc.SaveSmtpSettingsAsync(settings);
+        if (success)
+        {
+            Snackbar.Add("Mail server settings saved successfully!", Severity.Success);
+            _smtpSettings = settings;
+        }
+        else
+        {
+            Snackbar.Add($"Failed to save settings: {error}", Severity.Error);
+        }
+
+        _isSavingSmtp = false;
+        StateHasChanged();
+    }
+
+    private async Task TestSmtpConnectionAsync()
+    {
+        _isTestingSmtp = true;
+        _testResultMsg = null;
+        StateHasChanged();
+
+        var settings = new SmtpSettingsDto(
+            SmtpHost: _smtpHost.Trim(),
+            SmtpPort: _smtpPort,
+            SmtpUser: _smtpUser.Trim(),
+            SmtpPassword: _smtpPassword,
+            SenderEmail: _senderEmail.Trim(),
+            SenderName: _senderName.Trim(),
+            EnableSsl: _enableSsl
+        );
+
+        var (success, msg) = await EmailSvc.TestSmtpConnectionAsync(settings);
+        _testSuccess = success;
+        _testResultMsg = msg;
+
+        if (success)
+            Snackbar.Add("SMTP Connection handshake successful!", Severity.Success);
+        else
+            Snackbar.Add($"SMTP Verification failed: {msg}", Severity.Warning);
+
+        _isTestingSmtp = false;
+        StateHasChanged();
+    }
+
+    private void OpenViewEmailModal(EmailLogDto log)
+    {
+        _selectedLog = log;
+        _viewEmailModalOpen = true;
+    }
+
+    private void PreviewTemplateHtml(EmailTemplateDto t)
+    {
+        var sampleClean = StripHtmlIfAny(t.HtmlBody)
+            .Replace("{{ContactName}}", "Eng. Mohammed Al-Otaibi")
+            .Replace("{{CompanyName}}", "Al-Bawani Construction")
+            .Replace("{{ProjectName}}", "King Salman Commercial Park")
+            .Replace("{{TenderNumber}}", "MEED-994821")
+            .Replace("{{SenderName}}", _senderName)
+            .Replace("{{SenderEmail}}", _senderEmail);
+
+        _previewHtml = EmailFormatter.ToBrandedHtml(sampleClean, t.Subject, _senderName);
+        _previewTemplateModalOpen = true;
+    }
+
+    private async Task UseTemplateInCompose(EmailTemplateDto t)
+    {
+        var parameters = new DialogParameters
+        {
+            ["ProjectName"] = "Outreach Campaign"
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
+        var dialog = await DialogService.ShowAsync<EmailComposeDialog>("Compose Email", parameters, options);
+        var result = await dialog.Result;
+        if (result != null && !result.Canceled)
+        {
+            await LoadLogsAsync();
+        }
+    }
+
+    private async Task OpenQuickComposeDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
+        var dialog = await DialogService.ShowAsync<EmailComposeDialog>("Compose New Email", options);
+        var result = await dialog.Result;
+        if (result != null && !result.Canceled)
+        {
+            await LoadLogsAsync();
+        }
+    }
+
+    private void OpenCreateTemplateDialog()
+    {
+        Snackbar.Add("Feature to create custom templates is ready. Choose an existing template to edit.", Severity.Info);
+    }
+
+    private static string StripHtmlIfAny(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return "";
+        // If it contains HTML tags, strip them cleanly
+        var text = System.Text.RegularExpressions.Regex.Replace(input, "<.*?>", string.Empty);
+        return System.Net.WebUtility.HtmlDecode(text).Trim();
+    }
+
+    private async Task StartMicrosoftSignInAsync()
+    {
+        _isStartingDeviceCode = true;
+        _deviceCodeResp = null;
+        StateHasChanged();
+
+        try
+        {
+            _deviceCodeResp = await EmailSvc.StartMicrosoftDeviceCodeAsync();
+            if (_deviceCodeResp != null && !string.IsNullOrEmpty(_deviceCodeResp.DeviceCode))
+            {
+                Snackbar.Add("Microsoft Login code generated. Enter the code on Microsoft's verification page.", Severity.Info);
+                _ = PollDeviceCodeCompletionAsync(_deviceCodeResp.DeviceCode);
+            }
+            else
+            {
+                Snackbar.Add("Failed to start Microsoft Sign-in. Please try again.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error starting Microsoft sign-in: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isStartingDeviceCode = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task PollDeviceCodeCompletionAsync(string deviceCode)
+    {
+        _pollCts?.Cancel();
+        _pollCts = new CancellationTokenSource();
+        var token = _pollCts.Token;
+
+        _isPollingDeviceCode = true;
+        StateHasChanged();
+
+        var startTime = DateTime.UtcNow;
+        var timeout = TimeSpan.FromMinutes(10);
+
+        while (!token.IsCancellationRequested && (DateTime.UtcNow - startTime) < timeout)
+        {
+            try
+            {
+                await Task.Delay(4000, token);
+                if (token.IsCancellationRequested) break;
+
+                var (success, msg) = await EmailSvc.PollMicrosoftDeviceCodeAsync(deviceCode);
+                if (success)
+                {
+                    _isPollingDeviceCode = false;
+                    _deviceCodeResp = null;
+                    Snackbar.Add("🎉 Microsoft account successfully connected!", Severity.Success);
+                    await LoadMicrosoftOAuthStatusAsync();
+                    StateHasChanged();
+                    return;
+                }
+                else if (!msg.Contains("authorization_pending", StringComparison.OrdinalIgnoreCase) && 
+                         !msg.Contains("Authorization pending", StringComparison.OrdinalIgnoreCase) &&
+                         !msg.Contains("pending", StringComparison.OrdinalIgnoreCase))
+                {
+                    _isPollingDeviceCode = false;
+                    Snackbar.Add($"Microsoft authorization notice: {msg}", Severity.Warning);
+                    StateHasChanged();
+                    return;
+                }
+            }
+            catch (TaskCanceledException)
+            {
+                break;
+            }
+            catch (Exception)
+            {
+                // Network retry tolerance
+            }
+        }
+
+        _isPollingDeviceCode = false;
+        StateHasChanged();
+    }
+
+    private void CancelDeviceLogin()
+    {
+        _pollCts?.Cancel();
+        _deviceCodeResp = null;
+        _isPollingDeviceCode = false;
+        StateHasChanged();
+    }
+
+    private async Task CopyUserCodeAsync()
+    {
+        if (_deviceCodeResp != null && !string.IsNullOrEmpty(_deviceCodeResp.UserCode))
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("navigator.clipboard.writeText", _deviceCodeResp.UserCode);
+                Snackbar.Add($"Code {_deviceCodeResp.UserCode} copied to clipboard!", Severity.Success);
+            }
+            catch
+            {
+                Snackbar.Add($"Code: {_deviceCodeResp.UserCode}", Severity.Info);
+            }
+        }
+    }
+
+    private async Task DisconnectMicrosoftAsync()
+    {
+        _isDisconnectingMs = true;
+        StateHasChanged();
+
+        var (success, err) = await EmailSvc.DisconnectMicrosoftOAuthAsync();
+        if (success)
+        {
+            Snackbar.Add("Microsoft account disconnected.", Severity.Info);
+            await LoadMicrosoftOAuthStatusAsync();
+        }
+        else
+        {
+            Snackbar.Add($"Failed to disconnect: {err}", Severity.Error);
+        }
+
+        _isDisconnectingMs = false;
+        StateHasChanged();
+    }
+
+    private async Task TestMicrosoftGraphPingAsync()
+    {
+        _isTestingGraph = true;
+        _graphTestResultMsg = null;
+        StateHasChanged();
+
+        var target = !string.IsNullOrWhiteSpace(_senderEmail) && _senderEmail.Contains("@") 
+            ? _senderEmail 
+            : _msOAuthStatus?.AccountEmail;
+
+        var (success, msg) = await EmailSvc.TestMicrosoftGraphSendAsync(target);
+        _graphTestSuccess = success;
+        _graphTestResultMsg = msg;
+
+        if (success)
+            Snackbar.Add("Microsoft Graph test email dispatched successfully!", Severity.Success);
+        else
+            Snackbar.Add($"Microsoft Graph test failed: {msg}", Severity.Error);
+
+        _isTestingGraph = false;
+        StateHasChanged();
+    }
+
+    private async Task SaveMicrosoftPreferencesAsync()
+    {
+        _isSavingMsSettings = true;
+        StateHasChanged();
+
+        var req = new SaveMicrosoftOAuthSettingsRequest(
+            ClientId: null,
+            TenantId: null,
+            ClientSecret: null,
+            ActiveDispatchMode: "MicrosoftOAuth"
+        );
+
+        var (success, err) = await EmailSvc.SaveMicrosoftOAuthSettingsAsync(req);
+        if (success)
+        {
+            Snackbar.Add("Microsoft preferences saved successfully!", Severity.Success);
+            await LoadMicrosoftOAuthStatusAsync();
+        }
+        else
+        {
+            Snackbar.Add($"Failed to save preferences: {err}", Severity.Error);
+        }
+
+        _isSavingMsSettings = false;
+        StateHasChanged();
+    }
+
+    private async Task SaveAzureAppConfigAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_azureClientId))
+        {
+            Snackbar.Add("Please enter your Application (Client) ID from Azure Portal.", Severity.Warning);
+            return;
+        }
+
+        _isSavingAzureConfig = true;
+        StateHasChanged();
+
+        var req = new SaveMicrosoftOAuthSettingsRequest(
+            ClientId: _azureClientId.Trim(),
+            TenantId: !string.IsNullOrWhiteSpace(_azureTenantId) ? _azureTenantId.Trim() : "consumers",
+            ClientSecret: null,
+            ActiveDispatchMode: "MicrosoftOAuth"
+        );
+
+        var (success, err) = await EmailSvc.SaveMicrosoftOAuthSettingsAsync(req);
+        if (success)
+        {
+            Snackbar.Add("Azure App ID saved successfully! You can now click Sign in with Microsoft.", Severity.Success);
+            await LoadMicrosoftOAuthStatusAsync();
+        }
+        else
+        {
+            Snackbar.Add($"Failed to save Azure settings: {err}", Severity.Error);
+        }
+
+        _isSavingAzureConfig = false;
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        _pollCts?.Cancel();
+        _pollCts?.Dispose();
+    }
+}

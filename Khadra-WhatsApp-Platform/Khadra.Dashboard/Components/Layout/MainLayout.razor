@@ -1,0 +1,530 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<MudThemeProvider Theme="_theme" IsDarkMode="_isDarkMode" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+@if (IsLoginPage)
+{
+    @Body
+}
+else if (!Auth.IsAuthenticated)
+{
+    <!-- Not authenticated: redirecting immediately to login -->
+}
+else
+{
+    <div class="app-shell" data-theme="@(_isDarkMode ? "dark" : "light")" style="@BackgroundStyle">
+
+        <!-- ══════════════════════════════════════════════════════════
+             SIDEBAR — Frosted Glass with Background Visibility
+             ══════════════════════════════════════════════════════════ -->
+        <nav class="sidebar @(IsQueriesPage ? "collapsed" : "")" id="appSidebar">
+
+            <div class="sidebar-head">
+                <div class="sidebar-brand">
+                    <div class="sidebar-brand-logo">
+                        <MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Size="Size.Medium" />
+                    </div>
+                    <div class="sidebar-brand-text">
+                        <strong>KHADRA</strong>
+                        <span>WhatsApp AI Suite</span>
+                    </div>
+                </div>
+                <button class="sidebar-toggle-btn"
+                        onclick="document.getElementById('appSidebar').classList.toggle('collapsed')"
+                        title="Toggle menu">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Nav items -->
+            <div class="sidebar-nav">
+                <div class="nav-section-label">WHATSAPP PLATFORM</div>
+                
+                @if (Auth.HasPageAccess("dashboard"))
+                {
+                    <a class="nav-item @(IsActive("dashboard") || IsActive("") ? "active" : "")" href="dashboard" data-label="Dashboard">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.SpaceDashboard" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Dashboard</span>
+                    </a>
+                }
+
+                @if (Auth.HasPageAccess("queries"))
+                {
+                    <a class="nav-item @(IsActive("queries") ? "active" : "")" href="queries" data-label="Queries">
+                        <span class="nav-item-icon" style="color: #10b981;"><MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Queries</span>
+                        <span class="badge-mini">LIVE</span>
+                    </a>
+                }
+
+                @if (Auth.HasPageAccess("billing"))
+                {
+                    <a class="nav-item @(IsActive("billing") ? "active" : "")" href="billing" data-label="Billing & Meta Limits">
+                        <span class="nav-item-icon" style="color: #f59e0b;"><MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Billing & Limits</span>
+                    </a>
+                }
+
+                @if (Auth.HasPageAccess("users"))
+                {
+                    <div class="nav-divider"></div>
+                    <div class="nav-section-label">SYSTEM & ACCESS</div>
+                    <a class="nav-item @(IsActive("users") ? "active" : "")" href="users" data-label="Users & Access">
+                        <span class="nav-item-icon"><MudIcon Icon="@Icons.Material.Outlined.ManageAccounts" Size="Size.Small" /></span>
+                        <span class="nav-item-label">Users & Access</span>
+                    </a>
+                }
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-user">
+                    <div class="user-avatar">
+                        @Auth.Initials
+                    </div>
+                    <div class="user-info">
+                        <div class="user-name">@Auth.DisplayName</div>
+                        <div class="user-role">@Auth.DisplayRole</div>
+                    </div>
+                </div>
+            </div>
+
+        </nav>
+
+        <!-- ══════════════════════════════════════════════════════════
+             MAIN CONTENT WRAPPER & TOP BAR
+             ══════════════════════════════════════════════════════════ -->
+        <div class="main-content">
+
+            <div class="page-header">
+                <div class="page-header-left">
+                    <div class="page-header-title">Khadra WhatsApp Hub</div>
+                    <div class="page-header-breadcrumb">
+                        <span>Green Concrete Ready-Mix</span>
+                        <span class="crumb-sep">/</span>
+                        <span class="crumb-active">@CurrentPageTitle</span>
+                    </div>
+                </div>
+
+                <div class="page-header-center"></div>
+
+                <div class="page-header-right">
+                    <!-- Theme Toggle -->
+                    <MudIconButton Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                                   Color="Color.Inherit"
+                                   Size="Size.Small"
+                                   OnClick="ToggleTheme" />
+
+                    <!-- User profile chip -->
+                    <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                        <ActivatorContent>
+                            <div class="user-chip-btn">
+                                <div class="mini-avatar">
+                                    @Auth.Initials
+                                </div>
+                                <span class="chip-name">@Auth.DisplayName</span>
+                                <MudIcon Icon="@Icons.Material.Filled.KeyboardArrowDown" Size="Size.Small" />
+                            </div>
+                        </ActivatorContent>
+                        <ChildContent>
+                            <div style="padding:12px 16px; border-bottom:1px solid var(--border-1);">
+                                <div style="font-weight:700; font-size:13px; color:var(--text-1);">@Auth.DisplayName</div>
+                                <div style="font-size:11px; color:var(--text-3);">@Auth.DisplayEmail</div>
+                                <div style="margin-top:4px;"><span class="dept-pill" style="font-size:10px; padding:2px 8px; background:rgba(16,185,129,0.15); color:#10b981; border-radius:8px;">@Auth.DisplayRole</span></div>
+                            </div>
+                            <MudMenuItem Icon="@Icons.Material.Filled.Logout" OnClick="HandleLogout">Logout</MudMenuItem>
+                        </ChildContent>
+                    </MudMenu>
+                </div>
+            </div>
+
+            <!-- Page Body: fills remaining height without window overflow -->
+            <div class="page-body @(IsQueriesPage ? "page-body--no-scroll" : "page-body--scrollable")">
+                @Body
+            </div>
+
+        </div>
+
+    </div>
+}
+
+<style>
+/* ── Glassmorphism Root Tokens ── */
+:root {
+    --glass-bg: rgba(255, 255, 255, 0.68);
+    --glass-sidebar: rgba(255, 255, 255, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.50);
+    --glass-blur: 16px;
+    --primary-green: #10b981;
+    --primary-text: #172033;
+    --secondary-text: #64748b;
+    --chat-bg: #efeae2;
+    --card-radius: 14px;
+    --control-radius: 8px;
+    --soft-shadow: 0 4px 20px rgba(20, 40, 40, 0.07);
+}
+
+[data-theme="dark"] {
+    --glass-bg: rgba(15, 23, 42, 0.75);
+    --glass-sidebar: rgba(15, 23, 42, 0.65);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --primary-green: #22c55e;
+    --primary-text: #f8fafc;
+    --secondary-text: #94a3b8;
+    --chat-bg: #0b1220;
+    --soft-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+}
+
+.app-shell {
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+    background-size: cover !important;
+    background-position: center center !important;
+    background-attachment: fixed !important;
+    background-repeat: no-repeat !important;
+    transition: background 0.3s ease;
+}
+
+/* Sidebar styling — semi-transparent frosted glass */
+.sidebar {
+    width: var(--sidebar-w, 260px);
+    min-width: var(--sidebar-w, 260px);
+    height: 100vh;
+    background: var(--glass-sidebar) !important;
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    border-right: 1px solid var(--glass-border);
+    display: flex;
+    flex-direction: column;
+    transition: width var(--trans, 0.25s), min-width var(--trans, 0.25s);
+    overflow: hidden;
+    z-index: 100;
+    flex-shrink: 0;
+    box-shadow: 2px 0 20px rgba(0, 0, 0, 0.04);
+}
+
+[data-theme="dark"] .sidebar {
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 2px 0 24px rgba(0, 0, 0, 0.35);
+}
+
+.sidebar.collapsed {
+    width: 70px;
+    min-width: 70px;
+}
+.sidebar.collapsed .sidebar-brand-text,
+.sidebar.collapsed .nav-item-label,
+.sidebar.collapsed .badge-mini,
+.sidebar.collapsed .user-info { display: none !important; }
+
+.sidebar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 16px;
+    height: 56px;
+    min-height: 56px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="dark"] .sidebar-head {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-brand { display: flex; align-items: center; gap: 10px; }
+.sidebar-brand-logo {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: rgba(16, 185, 129, 0.15); color: #10b981;
+    display: flex; align-items: center; justify-content: center;
+}
+.sidebar-brand-text strong { display: block; font-size: .88rem; font-weight: 800; color: var(--primary-text); line-height: 1.2; letter-spacing: 0.5px; }
+.sidebar-brand-text span   { font-size: .66rem; color: #10b981; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+
+.sidebar-toggle-btn {
+    width: 30px; height: 30px; background: transparent;
+    border: 1px solid var(--glass-border); border-radius: 8px; color: var(--secondary-text);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: all 0.2s ease;
+}
+.sidebar-toggle-btn:hover { background: rgba(16, 185, 129, 0.12); color: #10b981; border-color: #10b981; }
+.sidebar-toggle-btn svg   { width: 16px; height: 16px; }
+
+.sidebar-nav {
+    flex: 1; overflow-y: auto; overflow-x: hidden;
+    padding: 12px 0; display: flex; flex-direction: column; gap: 4px;
+}
+
+.nav-section-label {
+    padding: 10px 18px 4px; font-size: .66rem; font-weight: 700;
+    color: var(--secondary-text); text-transform: uppercase; letter-spacing: .1em;
+}
+
+.nav-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 9px 14px; border-radius: 10px;
+    color: var(--secondary-text); text-decoration: none;
+    font-size: .84rem; font-weight: 600;
+    margin: 2px 10px; transition: all 0.2s ease;
+}
+.nav-item:hover {
+    background: rgba(16, 185, 129, 0.10);
+    color: #10b981;
+    transform: translateX(3px);
+}
+.nav-item.active {
+    background: rgba(16, 185, 129, 0.14) !important;
+    color: #10b981 !important;
+    font-weight: 700;
+    border-left: 3px solid #10b981;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.10);
+}
+.nav-item-icon { display: flex; align-items: center; }
+
+.badge-mini {
+    margin-left: auto;
+    background: rgba(16, 185, 129, 0.18);
+    color: #10b981;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 10px;
+    letter-spacing: 0.05em;
+}
+
+.sidebar-footer {
+    padding: 12px 14px; border-top: 1px solid rgba(0, 0, 0, 0.06);
+    background: rgba(255, 255, 255, 0.25);
+    backdrop-filter: blur(8px);
+}
+[data-theme="dark"] .sidebar-footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(0, 0, 0, 0.20);
+}
+.sidebar-user { display: flex; align-items: center; gap: 10px; }
+.user-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: linear-gradient(135deg, #10b981, #059669); color: white; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; flex-shrink: 0;
+}
+.user-info { display: flex; flex-direction: column; min-width: 0; }
+.user-name { font-size: .82rem; font-weight: 700; color: var(--primary-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-role { font-size: .68rem; color: #10b981; font-weight: 600; }
+
+/* Main content wrapper */
+.main-content {
+    flex: 1; display: flex; flex-direction: column;
+    min-width: 0; height: 100vh; overflow: hidden;
+    background: transparent !important;
+}
+
+/* Translucent Page Header */
+.page-header {
+    height: 54px; min-height: 54px;
+    background: var(--glass-sidebar) !important;
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    border-bottom: 1px solid var(--glass-border);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.02);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px; z-index: 50; flex-shrink: 0;
+}
+
+[data-theme="dark"] .page-header {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.page-header-title { font-size: 1.0rem; font-weight: 800; color: var(--primary-text); }
+.page-header-breadcrumb {
+    font-size: .72rem; color: var(--secondary-text); display: flex; align-items: center; gap: 6px;
+}
+.crumb-sep { opacity: .4; }
+.crumb-active { color: #10b981; font-weight: 700; }
+
+.page-header-right { display: flex; align-items: center; gap: 10px; }
+
+.user-chip-btn {
+    display: flex; align-items: center; gap: 8px; cursor: pointer;
+    padding: 4px 12px; border-radius: 20px;
+    border: 1px solid var(--glass-border); background: var(--glass-bg);
+    backdrop-filter: blur(8px);
+}
+.mini-avatar {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: #10b981; color: white; font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+}
+.chip-name { font-size: 12px; font-weight: 600; color: var(--primary-text); }
+
+.page-body {
+    flex: 1;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 20px 28px 40px !important;
+    background: transparent !important;
+    position: relative;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(16, 185, 129, 0.4) transparent;
+}
+
+.page-body--scrollable {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+}
+
+.page-body--no-scroll,
+.page-body:has(.whatsapp-hub-page) {
+    overflow: hidden !important;
+    padding: 8px 14px !important;
+    height: calc(100vh - var(--header-h, 64px)) !important;
+    max-height: calc(100vh - var(--header-h, 64px)) !important;
+}
+
+.page-body::-webkit-scrollbar {
+    width: 6px;
+}
+.page-body::-webkit-scrollbar-track {
+    background: transparent;
+}
+.page-body::-webkit-scrollbar-thumb {
+    background: rgba(16, 185, 129, 0.35);
+    border-radius: 4px;
+}
+.page-body::-webkit-scrollbar-thumb:hover {
+    background: rgba(16, 185, 129, 0.6);
+}
+</style>
+
+@code {
+    private bool _isDarkMode = false;
+
+    // Background styling: subtle light overlay showing the architectural KSA asset clearly
+    private string BackgroundStyle => _isDarkMode
+        ? "background-image: linear-gradient(135deg, rgba(15, 23, 42, 0.90) 0%, rgba(11, 18, 32, 0.92) 100%), url('images/backgrounds/KSADark.png') !important; background-size: cover !important; background-position: center center !important; background-attachment: fixed !important; background-repeat: no-repeat !important;"
+        : "background-image: linear-gradient(135deg, rgba(240, 253, 244, 0.20) 0%, rgba(248, 250, 252, 0.65) 45%, rgba(255, 255, 255, 0.80) 100%), url('images/backgrounds/KSALight.png') !important; background-size: cover !important; background-position: center center !important; background-attachment: fixed !important; background-repeat: no-repeat !important;";
+
+    private readonly MudTheme _theme = new MudTheme()
+    {
+        PaletteLight = new PaletteLight()
+        {
+            Primary = "#10b981",
+            Secondary = "#059669",
+            AppbarBackground = "#ffffff",
+            Background = "#f8fafc",
+            Surface = "#ffffff",
+            TextPrimary = "#172033"
+        },
+        PaletteDark = new PaletteDark()
+        {
+            Primary = "#22c55e",
+            Secondary = "#10b981",
+            AppbarBackground = "#0f172a",
+            Background = "#0b1220",
+            Surface = "#0f172a",
+            TextPrimary = "#f8fafc"
+        }
+    };
+
+    private bool IsLoginPage
+    {
+        get
+        {
+            var relative = Nav.ToBaseRelativePath(Nav.Uri).Trim('/').ToLowerInvariant();
+            return relative == "login" || relative.StartsWith("login?") || relative.StartsWith("login/");
+        }
+    }
+
+    private string CurrentPageTitle
+    {
+        get
+        {
+            var uri = Nav.ToBaseRelativePath(Nav.Uri).ToLowerInvariant();
+            if (uri.StartsWith("queries")) return "Customer Queries & Live Chat";
+            if (uri.StartsWith("users")) return "User & Access Management";
+            if (uri.StartsWith("billing")) return "Meta WhatsApp API Billing & Limits";
+            return "Operations & Chatbot Analytics";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Auth.OnChange += StateHasChanged;
+        CheckAuthentication();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("eval", $"document.documentElement.setAttribute('data-theme', '{(_isDarkMode ? "dark" : "light")}')");
+            }
+            catch { }
+
+            // Ensure any legacy localStorage session is wiped so no auto-login ever occurs
+            try
+            {
+                await JS.InvokeVoidAsync("localStorage.removeItem", "khadra_session");
+            }
+            catch { }
+        }
+    }
+
+    private void CheckAuthentication()
+    {
+        if (!IsLoginPage && !Auth.IsAuthenticated)
+        {
+            Nav.NavigateTo("login");
+        }
+    }
+
+    private bool IsActive(string route)
+    {
+        var current = Nav.ToBaseRelativePath(Nav.Uri).Trim('/').ToLowerInvariant();
+        var target = route.Trim('/').ToLowerInvariant();
+        if (string.IsNullOrEmpty(target)) return string.IsNullOrEmpty(current) || current == "dashboard";
+        return current.StartsWith(target);
+    }
+
+    private bool IsQueriesPage => Nav.ToBaseRelativePath(Nav.Uri).ToLowerInvariant().StartsWith("queries");
+
+    private async Task ToggleTheme()
+    {
+        _isDarkMode = !_isDarkMode;
+        try
+        {
+            await JS.InvokeVoidAsync("eval", $"document.documentElement.setAttribute('data-theme', '{(_isDarkMode ? "dark" : "light")}')");
+        }
+        catch { }
+    }
+
+    private async Task HandleLogout()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("localStorage.removeItem", "khadra_session");
+        }
+        catch { }
+
+        Auth.Logout();
+        Nav.NavigateTo("login");
+    }
+
+    public void Dispose()
+    {
+        Auth.OnChange -= StateHasChanged;
+    }
+}

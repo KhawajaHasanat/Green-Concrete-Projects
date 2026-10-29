@@ -1,0 +1,1008 @@
+@page "/leads"
+@implements IDisposable
+@inject LeadApiService LeadSvc
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+@inject AuthStateService Auth
+@inject CountryStateService CountryState
+@inject WhatsAppService WhatsAppSvc
+@inject IDialogService DialogService
+@using CRM.Web.Modules.Telephony
+
+<PageTitle>Lead & Project Management — Green Concrete CRM</PageTitle>
+
+<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;flex-wrap:wrap;gap:12px;">
+    <div>
+        <MudText Typo="Typo.h4" Style="font-weight:800;color:var(--text-1);display:flex;align-items:center;gap:10px;">
+            <MudIcon Icon="@Icons.Material.Filled.Leaderboard" Style="color:#10b981;font-size:32px;" />
+            Lead & Project Management
+        </MudText>
+        <MudText Typo="Typo.subtitle2" Style="color:var(--text-2);margin-top:4px;">
+            @_totalCount total leads · @_filtered filtered across MEED & Multi-Source Pipelines
+            @if (_selectedDate.HasValue)
+            {
+                <span style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 8px;border-radius:6px;background:rgba(16,185,129,0.15);color:#10b981;font-weight:700;">
+                    📅 Filtered by MEED Update: @_selectedDate.Value.ToString("dd MMM yyyy")
+                </span>
+            }
+        </MudText>
+    </div>
+
+    <!-- Country Filter Tabs -->
+    <div style="display:flex;gap:8px;background:var(--bg-card);padding:4px;border-radius:12px;border:1px solid var(--border-1);">
+        <button type="button" @onclick='() => SetCountryFilter(null)'
+                style="@GetCountryTabStyle(null)">
+            🌐 All Countries (@_totalCount)
+        </button>
+        <button type="button" @onclick='() => SetCountryFilter("SA")'
+                style='@GetCountryTabStyle("SA")'>
+            🇸🇦 Saudi Arabia
+        </button>
+        <button type="button" @onclick='() => SetCountryFilter("AE")'
+                style='@GetCountryTabStyle("AE")'>
+            🇦🇪 UAE
+        </button>
+        <button type="button" @onclick='() => SetCountryFilter("EG")'
+                style='@GetCountryTabStyle("EG")'>
+            🇪🇬 Egypt
+        </button>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<MudPaper Elevation="1" Style="padding:16px;margin-bottom:16px;background:var(--bg-card);border-radius:12px;border:1px solid var(--border-1)">
+    <MudGrid Spacing="2" AlignItems="Center">
+        <MudItem xs="12" sm="5">
+            <MudTextField @bind-Value="_search" T="string" Label="Search projects, contractors, contacts..."
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="true" DebounceInterval="300"
+                          OnDebounceIntervalElapsed="LoadLeads" Variant="Variant.Outlined" Margin="Margin.Dense" />
+        </MudItem>
+        <MudItem xs="12" sm="3">
+            <MudSelect Value="_stageFilter" T="string" Label="Stage" Variant="Variant.Outlined" Margin="Margin.Dense"
+                       Clearable="true" ClearIcon="@Icons.Material.Filled.Clear"
+                       ValueChanged="OnStageChanged">
+                @foreach (var s in Enum.GetNames<LeadStage>())
+                {
+                    <MudSelectItem T="string" Value="@s">@s</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudSelect Value="_sourceFilter" T="string" Label="Lead Source" Variant="Variant.Outlined" Margin="Margin.Dense"
+                       Clearable="true" ValueChanged="OnSourceChanged">
+                @foreach (var s in Enum.GetNames<LeadSource>())
+                {
+                    <MudSelectItem T="string" Value="@s">@s</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true"
+                       StartIcon="@Icons.Material.Filled.CalendarMonth"
+                       OnClick="OpenCalendar"
+                       Style="height:40px;font-weight:700;text-transform:none;border-radius:8px;box-shadow:0 2px 10px rgba(16,185,129,0.3);">
+                📅 Calendar Dates
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<!-- Stage & MEED Update Date KPI Bar -->
+<div style="margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+    
+    <!-- Stage Chips -->
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+        @foreach (var kv in _stageCounts)
+        {
+            <MudChip T="string" Size="Size.Small" Color="@StageColor(kv.Key)"
+                     Variant="@(_stageFilter == kv.Key.ToString() ? Variant.Filled : Variant.Outlined)"
+                     OnClick="() => FilterByStage(kv.Key.ToString())"
+                     Style="font-weight:600;cursor:pointer;">
+                @kv.Key: @kv.Value
+            </MudChip>
+        }
+    </div>
+
+    <!-- MEED Calendar & Fast Date Filter Section -->
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+        
+        <!-- Main Calendar Open Button -->
+        <button type="button" @onclick="OpenCalendar"
+                style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:8px;font-size:12px;font-weight:700;background:linear-gradient(135deg,#10b981,#059669);color:#ffffff;border:none;cursor:pointer;box-shadow:0 2px 8px rgba(16,185,129,0.35);transition:all .2s;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span>MEED Dates Calendar</span>
+            @if (_calendarCounts.Count > 0)
+            {
+                <span style="padding:1px 6px;border-radius:10px;background:rgba(255,255,255,0.25);font-size:10px;font-weight:800;">
+                    @_calendarCounts.Count Dates
+                </span>
+            }
+        </button>
+
+        <!-- Active Date Badge (if any) -->
+        @if (_selectedDate.HasValue)
+        {
+            <div style="display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border-radius:8px;background:rgba(16,185,129,0.18);border:1px solid #10b981;font-size:12px;font-weight:700;color:#065f46;">
+                <span>📅 MEED Date: @_selectedDate.Value.ToString("dd MMM yyyy")</span>
+                <span style="font-size:11px;opacity:0.85;">(@GetSelectedDateSummary())</span>
+                <button type="button" @onclick="ClearDateFilter" title="Clear date filter"
+                        style="background:transparent;border:none;color:#ef4444;font-size:14px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;padding:0;">
+                    ✖
+                </button>
+            </div>
+        }
+
+        <!-- Fast Recent MEED Date Pills -->
+        @foreach (var d in GetTopRecentDates(4))
+        {
+            var isSel = _selectedDate.HasValue && _selectedDate.Value.Date == d.Date.Date;
+            <button type="button" @onclick="() => SelectDate(d.Date)"
+                    style="@(isSel 
+                        ? "padding:4px 10px;border-radius:8px;font-size:11px;font-weight:700;background:#10b981;color:#ffffff;border:1px solid #059669;cursor:pointer;transition:all .2s;" 
+                        : "padding:4px 10px;border-radius:8px;font-size:11px;font-weight:600;background:var(--bg-card);color:var(--text-1);border:1px solid var(--border-1);cursor:pointer;transition:all .2s;")">
+                📅 @d.Date.ToString("dd MMM") <strong style="color:@(isSel ? "#ffffff" : "#10b981");">(@d.TotalCount)</strong>
+            </button>
+        }
+    </div>
+</div>
+
+<!-- Leads Table -->
+<MudPaper Elevation="0" Class="crm-leads-table-paper" 
+          Style="background:rgba(255, 255, 255, 0.55) !important; backdrop-filter:blur(8px) !important; -webkit-backdrop-filter:blur(8px) !important; border:1px solid rgba(255, 255, 255, 0.40) !important; border-radius:16px !important; box-shadow:0 4px 24px rgba(0, 0, 0, 0.06) !important; overflow:hidden;">
+    @if (_loading)
+    {
+        <div style="padding:60px;text-align:center;">
+            <MudProgressCircular Color="Color.Success" Indeterminate="true" Size="Size.Large" />
+            <MudText Style="margin-top:16px;color:var(--text-2)">Loading leads and project data...</MudText>
+        </div>
+    }
+    else if (DisplayedLeads.Count == 0)
+    {
+        <div style="padding:60px;text-align:center;">
+            <MudIcon Icon="@Icons.Material.Filled.SearchOff" Style="font-size:72px;color:var(--text-3)" />
+            <MudText Typo="Typo.h6" Style="color:var(--text-1);margin-top:16px">No leads found</MudText>
+            <MudText Typo="Typo.body2" Style="color:var(--text-2)">
+                @if (_selectedDate.HasValue)
+                {
+                    <span>No projects found for MEED date @_selectedDate.Value.ToString("dd MMM yyyy"). </span>
+                    <MudButton Variant="Variant.Text" Color="Color.Success" OnClick="ClearDateFilter">Clear Date Filter</MudButton>
+                }
+                else
+                {
+                    <span>Try adjusting your search keywords or country filter</span>
+                }
+            </MudText>
+        </div>
+    }
+    else
+    {
+        <MudTable Items="DisplayedLeads" Dense="true" Hover="true" FixedHeader="true"
+                  Height="calc(100vh - 380px)"
+                  Class="crm-leads-table"
+                  Style="background:transparent !important; background-color:transparent !important;"
+                  RowClassFunc="@((lead, _) => "mud-table-row-hover cursor-pointer crm-lead-row")"
+                  OnRowClick="@((TableRowClickEventArgs<LeadListDto> args) => Nav.NavigateTo($"leads/{args.Item.Id}"))">
+            <HeaderContent>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;position:sticky !important;top:0 !important;z-index:100 !important;">Score</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;position:sticky !important;top:0 !important;z-index:100 !important;">Country</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;position:sticky !important;top:0 !important;z-index:100 !important;"><MudTableSortLabel T="LeadListDto" SortBy="x => x.ProjectName ?? x.CompanyName">Project / Title</MudTableSortLabel></MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;position:sticky !important;top:0 !important;z-index:100 !important;">Contractor / Company</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;position:sticky !important;top:0 !important;z-index:100 !important;">Decision Maker / Contact</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;position:sticky !important;top:0 !important;z-index:100 !important;"><MudTableSortLabel T="LeadListDto" SortBy="x => x.EstimatedValue">Est. Value (SAR)</MudTableSortLabel></MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;position:sticky !important;top:0 !important;z-index:100 !important;">Source</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;position:sticky !important;top:0 !important;z-index:100 !important;">Stage</MudTh>
+                <MudTh Style="font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#14532d;background:#DEF3E8 !important;text-align:center;position:sticky !important;top:0 !important;z-index:100 !important;">Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>
+                    <div style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;font-weight:800;font-size:12px;
+                                background:@(context.Score >= 70 ? "rgba(16,185,129,0.15)" : context.Score >= 40 ? "rgba(245,158,11,0.15)" : "rgba(100,116,139,0.15)");
+                                color:@(context.Score >= 70 ? "#10b981" : context.Score >= 40 ? "#f59e0b" : "#94a3b8");border:1px solid currentColor;">
+                        @context.Score
+                    </div>
+                </MudTd>
+                <MudTd>
+                    @{
+                        var (flag, text, badgeStyle) = GetCountryBadgeInfo(context.CompanyCountry ?? "", context.SiteRegion ?? context.ProjectName);
+                    }
+                    <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;font-size:11px;@badgeStyle">
+                        <span>@flag</span>
+                        <span>@text</span>
+                    </span>
+                </MudTd>
+                <MudTd Style="max-width:280px;">
+                    <div style="font-weight:700;color:var(--text-1);font-size:13px;line-height:1.3;" title="@context.ProjectName">
+                        @(context.ProjectName ?? context.CompanyName ?? "Untitled Lead")
+                    </div>
+                    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--text-2);margin-top:2px;">
+                        @if (!string.IsNullOrEmpty(context.SiteRegion))
+                        {
+                            <span>📍 @context.SiteRegion</span>
+                        }
+                        <span style="color:var(--text-3);font-weight:500;">📅 @context.CreatedAt.ToString("dd MMM yyyy")</span>
+                    </div>
+                </MudTd>
+                <MudTd Style="max-width:200px;">
+                    <div style="font-weight:600;color:var(--text-1);font-size:12px;">@(context.CompanyName ?? "—")</div>
+                </MudTd>
+                <MudTd Style="min-width:180px;max-width:240px;">
+                    @if (!string.IsNullOrEmpty(context.ContactName) || !string.IsNullOrEmpty(context.ContactPhone) || !string.IsNullOrEmpty(context.ContactEmail))
+                    {
+                        @if (!string.IsNullOrEmpty(context.ContactName))
+                        {
+                            <div style="font-weight:700;color:var(--text-1);font-size:12px;line-height:1.3;">@context.ContactName</div>
+                        }
+                        @if (!string.IsNullOrEmpty(context.ContactTitle))
+                        {
+                            <div style="font-size:11px;color:var(--text-2);margin-top:1px;">@context.ContactTitle</div>
+                        }
+                        <div style="display:flex;flex-direction:column;gap:3px;margin-top:4px;">
+                            @if (!string.IsNullOrEmpty(context.ContactPhone))
+                            {
+                                var waCheck = WhatsAppValidator.Validate(context.ContactPhone, context.CompanyCountry);
+                                <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                    <a href="@($"/calling-module?number={TelephonyService.SanitizeNumber(context.ContactPhone)}&name={Uri.EscapeDataString(context.ContactName ?? context.CompanyName ?? "Lead")}")" 
+                                       @onclick:stopPropagation="true"
+                                       title="Open in Calling Module Softphone (+@TelephonyService.SanitizeNumber(context.ContactPhone))"
+                                       style="font-size:11px;color:#10b981;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:6px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.3);box-shadow:0 1px 3px rgba(16,185,129,0.1);transition:all .15s ease;">
+                                        <span>📞</span> @PhoneFormatter.Format(context.ContactPhone)
+                                    </a>
+                                    @if (waCheck.IsOnWhatsApp)
+                                    {
+                                        <button type="button" 
+                                                @onclick="@(() => WhatsAppSvc.OpenWhatsAppOrShowDialogAsync(context.ContactPhone, context.ContactName, context.ContactEmail, context.CompanyCountry))"
+                                                @onclick:stopPropagation="true"
+                                                title="Verified WhatsApp Mobile - Open Chat"
+                                                style="padding:2px 7px;border-radius:5px;background:rgba(37,211,102,0.18);color:#25d366;font-size:10.5px;font-weight:700;border:1px solid rgba(37,211,102,0.4);cursor:pointer;display:inline-flex;align-items:center;gap:3px;box-shadow:0 1px 4px rgba(37,211,102,0.15);">
+                                            <MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Style="font-size:12px;" /> WA
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" 
+                                                @onclick="@(() => WhatsAppSvc.OpenWhatsAppOrShowDialogAsync(context.ContactPhone, context.ContactName, context.ContactEmail, context.CompanyCountry))"
+                                                @onclick:stopPropagation="true"
+                                                title="@waCheck.Reason (Click for details / alternative outreach)"
+                                                style="padding:2px 6px;border-radius:5px;background:rgba(148,163,184,0.12);color:var(--text-3);font-size:10px;font-weight:600;border:1px solid rgba(148,163,184,0.25);cursor:pointer;display:inline-flex;align-items:center;gap:3px;">
+                                            <span style="font-size:9px;">🏢</span> Landline
+                                        </button>
+                                    }
+                                </div>
+                            }
+                            @if (!string.IsNullOrEmpty(context.ContactEmail))
+                            {
+                                <div style="display:inline-flex;align-items:center;gap:6px;margin-top:2px;">
+                                    <button type="button" 
+                                            @onclick="@(() => OpenEmailDialog(context))"
+                                            @onclick:stopPropagation="true"
+                                            title="Send Automated Email to @context.ContactEmail"
+                                            style="padding:2px 7px;border-radius:5px;background:rgba(2,132,199,0.15);color:#0284c7;font-size:10.5px;font-weight:700;border:1px solid rgba(2,132,199,0.35);cursor:pointer;display:inline-flex;align-items:center;gap:3px;box-shadow:0 1px 3px rgba(2,132,199,0.1);">
+                                        <MudIcon Icon="@Icons.Material.Filled.Email" Style="font-size:12px;" /> Email
+                                    </button>
+                                    <a href="mailto:@context.ContactEmail" 
+                                       @onclick:stopPropagation="true"
+                                       title="@context.ContactEmail"
+                                       style="font-size:11px;color:#0284c7;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                        @context.ContactEmail
+                                    </a>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <span style="color:var(--text-3);font-size:12px;">—</span>
+                    }
+                </MudTd>
+                <MudTd>
+                    @if (context.EstimatedValue.HasValue && context.EstimatedValue.Value > 0)
+                    {
+                        <div style="font-weight:800;color:#10b981;font-size:13px;">
+                            @context.EstimatedValue.Value.ToString("N0") SAR
+                        </div>
+                    }
+                    else
+                    {
+                        <span style="color:var(--text-3);font-size:12px;">—</span>
+                    }
+                </MudTd>
+                <MudTd>
+                    <span style="display:inline-block;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:800;background:rgba(239,68,68,0.14);color:#ef4444;border:1px solid rgba(239,68,68,0.35);letter-spacing:0.04em;">
+                        @context.Source
+                    </span>
+                </MudTd>
+                <MudTd>
+                    <MudChip T="string" Size="Size.Small" Color="@StageColor(context.Stage)" Style="font-weight:600;font-size:11px;">
+                        @context.Stage
+                    </MudChip>
+                </MudTd>
+                <MudTd Style="text-align:center;">
+                    <div style="display:inline-flex;align-items:center;gap:6px;justify-content:center;">
+                        @{
+                            var rowMeedUrl = GetMeedUrl(context.TenderNumber);
+                        }
+                        @if (!string.IsNullOrEmpty(rowMeedUrl))
+                        {
+                            <a href="@rowMeedUrl" target="_blank" @onclick:stopPropagation="true"
+                               title="Open Project directly in MEED Platform"
+                               style="display:inline-flex;align-items:center;justify-content:center;padding:4px 8px;border-radius:6px;background:rgba(16,185,129,0.12);color:#059669;border:1px solid rgba(16,185,129,0.30);font-size:11px;font-weight:700;text-decoration:none;gap:4px;transition:all .2s;">
+                                <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Style="font-size:13px;" />
+                                <span>MEED</span>
+                            </a>
+                        }
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary"
+                                   EndIcon="@Icons.Material.Filled.ArrowForward"
+                                   OnClick="@(() => Nav.NavigateTo($"leads/{context.Id}"))"
+                                   Style="font-size:11px;font-weight:700;text-transform:none;border-radius:6px;">
+                            View Project
+                        </MudButton>
+                    </div>
+                </MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <MudTablePager />
+            </PagerContent>
+        </MudTable>
+    }
+</MudPaper>
+
+<!-- Pagination -->
+@if (_totalPages > 1)
+{
+    <div style="display:flex;justify-content:center;margin-top:16px;">
+        <MudPagination Count="_totalPages" Selected="_page" Color="Color.Success"
+                       BoundaryCount="1" MiddleCount="5"
+                       SelectedChanged="OnPageChanged" />
+    </div>
+}
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     MEED UPDATE CALENDAR & COUNTRY BREAKDOWN MODAL DIALOG
+     ═══════════════════════════════════════════════════════════════════════════ -->
+@if (_isCalendarOpen)
+{
+    <div class="calendar-backdrop" @onclick="CloseCalendar" 
+         style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.65);backdrop-filter:blur(6px);z-index:9998;display:flex;align-items:center;justify-content:center;padding:20px;">
+        
+        <div class="calendar-modal" @onclick:stopPropagation="true"
+             style="background:var(--bg-card-solid, #ffffff);width:100%;max-width:1100px;max-height:90vh;border-radius:20px;border:1px solid var(--border-1);box-shadow:0 24px 60px rgba(0,0,0,0.3);display:flex;flex-direction:column;overflow:hidden;animation:modalPop .25s ease-out;">
+            
+            <!-- Modal Header -->
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:20px 24px;border-bottom:1px solid var(--border-1);background:var(--bg-card);">
+                <div style="display:flex;align-items:center;gap:12px;">
+                    <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;color:#ffffff;box-shadow:0 4px 14px rgba(16,185,129,0.35);">
+                        <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Style="font-size:26px;" />
+                    </div>
+                    <div>
+                        <div style="font-size:1.25rem;font-weight:800;color:var(--text-1);">
+                            MEED Projects Update Calendar
+                        </div>
+                        <div style="font-size:0.80rem;color:var(--text-2);margin-top:2px;">
+                            Daily volume of projects & country distribution (🇸🇦 KSA, 🇦🇪 UAE, 🇪🇬 Egypt)
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" @onclick="CloseCalendar" 
+                        style="background:transparent;border:none;color:var(--text-2);cursor:pointer;font-size:24px;line-height:1;padding:6px;border-radius:8px;">
+                    ✖
+                </button>
+            </div>
+
+            <!-- Country Totals KPI Summary Bar -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px;padding:16px 24px;background:var(--bg-hover, rgba(0,0,0,0.02));border-bottom:1px solid var(--border-1);">
+                <div style="background:var(--bg-card);padding:12px 16px;border-radius:12px;border:1px solid var(--border-1);box-shadow:0 2px 6px rgba(0,0,0,0.02);">
+                    <div style="font-size:0.72rem;font-weight:700;color:var(--text-3);text-transform:uppercase;">🌐 All Tracked Projects</div>
+                    <div style="font-size:1.5rem;font-weight:800;color:#10b981;margin-top:2px;">@_totalCalendarProjects.ToString("N0")</div>
+                </div>
+                <div style="background:var(--bg-card);padding:12px 16px;border-radius:12px;border:1px solid var(--border-1);box-shadow:0 2px 6px rgba(0,0,0,0.02);">
+                    <div style="font-size:0.72rem;font-weight:700;color:var(--text-3);text-transform:uppercase;">🇸🇦 Saudi Arabia (KSA)</div>
+                    <div style="font-size:1.5rem;font-weight:800;color:#059669;margin-top:2px;">@_totalSaudiProjects.ToString("N0")</div>
+                </div>
+                <div style="background:var(--bg-card);padding:12px 16px;border-radius:12px;border:1px solid var(--border-1);box-shadow:0 2px 6px rgba(0,0,0,0.02);">
+                    <div style="font-size:0.72rem;font-weight:700;color:var(--text-3);text-transform:uppercase;">🇦🇪 United Arab Emirates</div>
+                    <div style="font-size:1.5rem;font-weight:800;color:#0284c7;margin-top:2px;">@_totalUaeProjects.ToString("N0")</div>
+                </div>
+                <div style="background:var(--bg-card);padding:12px 16px;border-radius:12px;border:1px solid var(--border-1);box-shadow:0 2px 6px rgba(0,0,0,0.02);">
+                    <div style="font-size:0.72rem;font-weight:700;color:var(--text-3);text-transform:uppercase;">🇪🇬 Egypt</div>
+                    <div style="font-size:1.5rem;font-weight:800;color:#d97706;margin-top:2px;">@_totalEgyptProjects.ToString("N0")</div>
+                </div>
+            </div>
+
+            <!-- Modal Content (2 Columns: Left is Calendar Grid, Right is Date List) -->
+            <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:20px;padding:20px 24px;overflow-y:auto;flex:1;">
+                
+                <!-- Left: Visual Monthly Calendar Grid with Numbers -->
+                <div style="display:flex;flex-direction:column;gap:16px;">
+                    
+                    <!-- Month Navigation -->
+                    <div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg-card);padding:10px 16px;border-radius:12px;border:1px solid var(--border-1);">
+                        <button type="button" @onclick="PrevMonth"
+                                style="background:transparent;border:1px solid var(--border-1);border-radius:8px;padding:6px 12px;font-weight:700;color:var(--text-1);cursor:pointer;">
+                            ◀ Previous
+                        </button>
+                        <div style="font-size:1.1rem;font-weight:800;color:var(--text-1);">
+                            @_currentCalMonth.ToString("MMMM yyyy")
+                        </div>
+                        <button type="button" @onclick="NextMonth"
+                                style="background:transparent;border:1px solid var(--border-1);border-radius:8px;padding:6px 12px;font-weight:700;color:var(--text-1);cursor:pointer;">
+                            Next ▶
+                        </button>
+                    </div>
+
+                    <!-- Days of Week Header -->
+                    <div style="display:grid;grid-template-columns:repeat(7, 1fr);gap:6px;text-align:center;">
+                        @foreach (var dayName in new[] { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" })
+                        {
+                            <div style="font-size:0.75rem;font-weight:800;color:var(--text-3);text-transform:uppercase;padding:4px 0;">
+                                @dayName
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Month Days Grid -->
+                    <div style="display:grid;grid-template-columns:repeat(7, 1fr);gap:6px;">
+                        @foreach (var cell in GetCalendarCells())
+                        {
+                            if (cell.IsEmpty)
+                            {
+                                <div style="height:78px;border-radius:10px;background:rgba(0,0,0,0.01);opacity:0.2;"></div>
+                            }
+                            else
+                            {
+                                var dayData = cell.Data;
+                                var hasProjects = dayData != null && dayData.TotalCount > 0;
+                                var isSelected = _selectedDate.HasValue && _selectedDate.Value.Date == cell.Date.Date;
+
+                                <div @onclick="async () => { if (hasProjects) await SelectDateAndClose(cell.Date); }"
+                                     style="@GetCalendarCellStyle(hasProjects, isSelected)"
+                                     title="@(hasProjects ? $"{dayData!.TotalCount} projects on {cell.Date:dd MMM yyyy}\n🇸🇦 {dayData.SaudiCount} KSA | 🇦🇪 {dayData.UaeCount} UAE | 🇪🇬 {dayData.EgyptCount} Egypt" : $"{cell.Date:dd MMM yyyy}: 0 projects")">
+                                    
+                                    <!-- Day Number -->
+                                    <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
+                                        <span style="font-size:0.80rem;font-weight:700;color:@(isSelected ? "#ffffff" : hasProjects ? "#111827" : "var(--text-3)");">
+                                            @cell.Date.Day
+                                        </span>
+                                        @if (hasProjects)
+                                        {
+                                            <span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:10px;background:@(isSelected ? "#ffffff" : "#10b981");color:@(isSelected ? "#065f46" : "#ffffff");">
+                                                @dayData!.TotalCount
+                                            </span>
+                                        }
+                                    </div>
+
+                                    <!-- Country Micro Dots / Badges -->
+                                    @if (hasProjects)
+                                    {
+                                        <div style="display:flex;gap:3px;margin-top:4px;flex-wrap:wrap;">
+                                            @if (dayData!.SaudiCount > 0)
+                                            {
+                                                <span style="font-size:9px;padding:1px 4px;border-radius:4px;background:@(isSelected ? "rgba(255,255,255,0.3)" : "rgba(16,185,129,0.2)");color:@(isSelected ? "#ffffff" : "#059669");font-weight:700;">
+                                                    🇸🇦 @dayData.SaudiCount
+                                                </span>
+                                            }
+                                            @if (dayData!.UaeCount > 0)
+                                            {
+                                                <span style="font-size:9px;padding:1px 4px;border-radius:4px;background:@(isSelected ? "rgba(255,255,255,0.3)" : "rgba(2,132,199,0.2)");color:@(isSelected ? "#ffffff" : "#0284c7");font-weight:700;">
+                                                    🇦🇪 @dayData.UaeCount
+                                                </span>
+                                            }
+                                            @if (dayData!.EgyptCount > 0)
+                                            {
+                                                <span style="font-size:9px;padding:1px 4px;border-radius:4px;background:@(isSelected ? "rgba(255,255,255,0.3)" : "rgba(217,119,6,0.2)");color:@(isSelected ? "#ffffff" : "#d97706");font-weight:700;">
+                                                    🇪🇬 @dayData.EgyptCount
+                                                </span>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+
+                <!-- Right: Chronological List of MEED Update Dates & Quick Selection -->
+                <div style="display:flex;flex-direction:column;gap:12px;background:var(--bg-card);border:1px solid var(--border-1);border-radius:14px;padding:16px;">
+                    
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <div style="font-weight:800;font-size:0.95rem;color:var(--text-1);">
+                            MEED Ingestion Dates Breakdown
+                        </div>
+                        <span style="font-size:0.75rem;color:var(--text-3);font-weight:600;">
+                            @FilteredCalendarCounts.Count Dates
+                        </span>
+                    </div>
+
+                    <!-- Search dates -->
+                    <MudTextField @bind-Value="_calendarSearch" T="string" Placeholder="Search date (e.g. Sep, Aug, 2026)..."
+                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+
+                    <!-- Scrollable Dates List -->
+                    <div style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:420px;padding-right:4px;">
+                        @if (FilteredCalendarCounts.Count == 0)
+                        {
+                            <div style="text-align:center;padding:30px;color:var(--text-3);">
+                                No MEED dates found matching your search.
+                            </div>
+                        }
+                        else
+                        {
+                            @foreach (var day in FilteredCalendarCounts)
+                            {
+                                var isSel = _selectedDate.HasValue && _selectedDate.Value.Date == day.Date.Date;
+                                <div style="@(isSel 
+                                        ? "padding:12px;border-radius:10px;background:rgba(16,185,129,0.12);border:2px solid #10b981;cursor:pointer;transition:all .2s;" 
+                                        : "padding:12px;border-radius:10px;background:var(--bg-hover, rgba(0,0,0,0.02));border:1px solid var(--border-1);cursor:pointer;transition:all .2s;")"
+                                     @onclick="async () => await SelectDateAndClose(day.Date)">
+                                    
+                                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                        <div style="font-weight:800;font-size:0.92rem;color:var(--text-1);">
+                                            📅 @day.Date.ToString("dd MMMM yyyy")
+                                        </div>
+                                        <span style="padding:2px 8px;border-radius:12px;background:#10b981;color:#ffffff;font-size:11px;font-weight:800;">
+                                            @day.TotalCount Projects
+                                        </span>
+                                    </div>
+
+                                    <!-- Country Breakdown Pills -->
+                                    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                                        <span style="font-size:11px;padding:2px 6px;border-radius:6px;background:rgba(16,185,129,0.15);color:#059669;font-weight:700;">
+                                            🇸🇦 KSA: @day.SaudiCount
+                                        </span>
+                                        <span style="font-size:11px;padding:2px 6px;border-radius:6px;background:rgba(2,132,199,0.15);color:#0284c7;font-weight:700;">
+                                            🇦🇪 UAE: @day.UaeCount
+                                        </span>
+                                        <span style="font-size:11px;padding:2px 6px;border-radius:6px;background:rgba(217,119,6,0.15);color:#d97706;font-weight:700;">
+                                            🇪🇬 Egypt: @day.EgyptCount
+                                        </span>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Modal Footer -->
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 24px;border-top:1px solid var(--border-1);background:var(--bg-card);">
+                <div>
+                    @if (_selectedDate.HasValue)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small"
+                                   OnClick="ClearDateFilterAndClose"
+                                   StartIcon="@Icons.Material.Filled.Clear">
+                            Clear Date Filter (Show All Leads)
+                        </MudButton>
+                    }
+                </div>
+                <div style="display:flex;gap:10px;">
+                    <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small"
+                               OnClick="CloseCalendar"
+                               Style="font-weight:700;">
+                        Done
+                    </MudButton>
+                </div>
+            </div>
+
+        </div>
+    </div>
+}
+
+<style>
+    @@keyframes modalPop {
+        0% { opacity: 0; transform: scale(0.95); }
+        100% { opacity: 1; transform: scale(1); }
+    }
+</style>
+
+@code {
+    [SupplyParameterFromQuery(Name = "date")]
+    public string? DateQuery { get; set; }
+
+    private List<LeadListDto> _leads = [];
+    private List<LeadCalendarDayDto> _calendarCounts = [];
+    private bool _loading = true;
+    private bool _isCalendarOpen = false;
+    private string _search = "";
+    private string? _stageFilter;
+    private string? _sourceFilter;
+    private string? _countryFilter;
+    private DateTime? _selectedDate;
+    private DateTime _currentCalMonth = new(2026, 9, 1);
+    private string _calendarSearch = "";
+    private int _page = 1;
+    private int _pageSize = 100;
+    private int _totalCount = 0;
+    private int _filtered = 0;
+    private int _totalPages = 1;
+    private Dictionary<LeadStage, int> _stageCounts = [];
+
+    private int _totalCalendarProjects => _calendarCounts.Sum(c => c.TotalCount);
+    private int _totalSaudiProjects => _calendarCounts.Sum(c => c.SaudiCount);
+    private int _totalUaeProjects => _calendarCounts.Sum(c => c.UaeCount);
+    private int _totalEgyptProjects => _calendarCounts.Sum(c => c.EgyptCount);
+
+    private List<LeadListDto> DisplayedLeads => _leads;
+
+    private List<LeadCalendarDayDto> FilteredCalendarCounts
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_calendarSearch)) return _calendarCounts;
+            return _calendarCounts
+                .Where(c => c.Date.ToString("dd MMMM yyyy").Contains(_calendarSearch, StringComparison.OrdinalIgnoreCase) ||
+                            c.Date.ToString("yyyy-MM-dd").Contains(_calendarSearch, StringComparison.OrdinalIgnoreCase) ||
+                            c.Date.ToString("MMM").Contains(_calendarSearch, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+    }
+
+    private IEnumerable<LeadCalendarDayDto> GetTopRecentDates(int count)
+    {
+        return _calendarCounts.Take(count);
+    }
+
+    private string GetSelectedDateSummary()
+    {
+        if (!_selectedDate.HasValue) return "";
+        var match = _calendarCounts.FirstOrDefault(c => c.Date.Date == _selectedDate.Value.Date);
+        if (match != null)
+        {
+            return $"{match.TotalCount} Projects · 🇸🇦 {match.SaudiCount} | 🇦🇪 {match.UaeCount} | 🇪🇬 {match.EgyptCount}";
+        }
+        return $"{_totalCount} Projects";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("login"); return; }
+        CountryState.OnCountryChanged += OnCountryChangedHandler;
+        _countryFilter = CountryState.NormalizedCountry;
+
+        if (!string.IsNullOrWhiteSpace(DateQuery) && DateTime.TryParse(DateQuery, out var parsedDate))
+        {
+            _selectedDate = parsedDate.Date;
+        }
+
+        await LoadCalendarCounts();
+        await LoadLeads();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(DateQuery) && DateTime.TryParse(DateQuery, out var parsedDate))
+        {
+            if (_selectedDate?.Date != parsedDate.Date)
+            {
+                _selectedDate = parsedDate.Date;
+                _page = 1;
+                await LoadLeads();
+            }
+        }
+    }
+
+    private async void OnCountryChangedHandler()
+    {
+        _countryFilter = CountryState.NormalizedCountry;
+        _page = 1;
+        await LoadCalendarCounts();
+        await LoadLeads();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        CountryState.OnCountryChanged -= OnCountryChangedHandler;
+    }
+
+    private async Task LoadCalendarCounts()
+    {
+        try
+        {
+            _calendarCounts = await LeadSvc.GetCalendarCountsAsync(country: _countryFilter);
+            if (_selectedDate.HasValue)
+            {
+                _currentCalMonth = new DateTime(_selectedDate.Value.Year, _selectedDate.Value.Month, 1);
+            }
+            else if (_calendarCounts.Any())
+            {
+                _currentCalMonth = new DateTime(_calendarCounts.First().Date.Year, _calendarCounts.First().Date.Month, 1);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading calendar counts: {ex.Message}");
+        }
+    }
+
+    private async Task LoadLeads()
+    {
+        _loading = true;
+        StateHasChanged();
+        try
+        {
+            LeadStage? stage   = Enum.TryParse<LeadStage>(_stageFilter, out var s) ? s : null;
+            LeadSource? source = Enum.TryParse<LeadSource>(_sourceFilter, out var src) ? src : null;
+
+            var result = await LeadSvc.GetPagedAsync(stage, source, null, _countryFilter, _search, _selectedDate, null, null, _page, _pageSize);
+            if (result != null)
+            {
+                _leads       = result.Items;
+                _totalCount  = result.TotalCount;
+                _filtered    = result.Items.Count;
+                _totalPages  = result.TotalPages;
+
+                _stageCounts = _leads.GroupBy(l => l.Stage)
+                    .ToDictionary(g => g.Key, g => g.Count());
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OpenCalendar()
+    {
+        _isCalendarOpen = true;
+    }
+
+    private void CloseCalendar()
+    {
+        _isCalendarOpen = false;
+    }
+
+    private async Task SelectDate(DateTime date)
+    {
+        _selectedDate = date.Date;
+        _page = 1;
+        await LoadLeads();
+    }
+
+    private async Task SelectDateAndClose(DateTime date)
+    {
+        await SelectDate(date);
+        CloseCalendar();
+    }
+
+    private async Task ClearDateFilter()
+    {
+        _selectedDate = null;
+        _page = 1;
+        await LoadLeads();
+    }
+
+    private async Task ClearDateFilterAndClose()
+    {
+        await ClearDateFilter();
+        CloseCalendar();
+    }
+
+    private void PrevMonth()
+    {
+        _currentCalMonth = _currentCalMonth.AddMonths(-1);
+    }
+
+    private void NextMonth()
+    {
+        _currentCalMonth = _currentCalMonth.AddMonths(1);
+    }
+
+    private class CalendarCell
+    {
+        public bool IsEmpty { get; set; }
+        public DateTime Date { get; set; }
+        public LeadCalendarDayDto? Data { get; set; }
+    }
+
+    private List<CalendarCell> GetCalendarCells()
+    {
+        var cells = new List<CalendarCell>();
+        var firstDay = new DateTime(_currentCalMonth.Year, _currentCalMonth.Month, 1);
+        int offset = (int)firstDay.DayOfWeek;
+        int daysInMonth = DateTime.DaysInMonth(_currentCalMonth.Year, _currentCalMonth.Month);
+
+        for (int i = 0; i < offset; i++)
+        {
+            cells.Add(new CalendarCell { IsEmpty = true });
+        }
+
+        for (int day = 1; day <= daysInMonth; day++)
+        {
+            var date = new DateTime(_currentCalMonth.Year, _currentCalMonth.Month, day);
+            var match = _calendarCounts.FirstOrDefault(c => c.Date.Date == date.Date);
+            cells.Add(new CalendarCell { IsEmpty = false, Date = date, Data = match });
+        }
+
+        return cells;
+    }
+
+    private string GetCalendarCellStyle(bool hasProjects, bool isSelected)
+    {
+        if (isSelected)
+        {
+            return "height:78px;padding:6px;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);border:2px solid #047857;box-shadow:0 4px 12px rgba(16,185,129,0.4);cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;transition:all .2s;";
+        }
+        if (hasProjects)
+        {
+            return "height:78px;padding:6px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.35);cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;transition:all .2s;";
+        }
+        return "height:78px;padding:6px;border-radius:10px;background:var(--bg-card);border:1px solid var(--border-1);cursor:default;display:flex;flex-direction:column;justify-content:space-between;opacity:0.6;";
+    }
+
+    private void SetCountryFilter(string? code)
+    {
+        CountryState.SetCountry(code);
+    }
+
+    private string GetCountryTabStyle(string? code)
+    {
+        var normalized = CountryState.Normalize(code);
+        bool isSelected = CountryState.NormalizedCountry == normalized;
+        return isSelected
+            ? "padding:6px 14px;border-radius:8px;font-size:12px;font-weight:700;background:#10b981;color:#ffffff;border:none;cursor:pointer;transition:all .2s;"
+            : "padding:6px 14px;border-radius:8px;font-size:12px;font-weight:600;background:transparent;color:var(--text-2);border:none;cursor:pointer;transition:all .2s;";
+    }
+
+    private (string flag, string text, string style) GetCountryBadgeInfo(string countryCode, string? region)
+    {
+        var c = (countryCode ?? "").Trim().ToUpper();
+        var r = (region ?? "").Trim().ToUpper();
+
+        if (r.Contains("RIYADH") || r.Contains("JEDDAH") || r.Contains("DAMMAM") || r.Contains("MADINAH") || 
+            r.Contains("MAKKAH") || r.Contains("TABUK") || r.Contains("KHOBAR") || r.Contains("JUBAIL") || 
+            r.Contains("YANBU") || r.Contains("TAIF") || r.Contains("ABHA") || r.Contains("NEOM") || r.Contains("SAUDI") || r.Contains("KSA"))
+        {
+            return ("🇸🇦", "SA KSA", "background:#10b981;color:#ffffff;border:1px solid #059669;font-weight:700;box-shadow:0 1px 2px rgba(16,185,129,0.25);");
+        }
+
+        if (r.Contains("DUBAI") || r.Contains("ABU DHABI") || r.Contains("SHARJAH") || r.Contains("AJMAN") || 
+            r.Contains("RAS AL-KHAIMAH") || r.Contains("FUJAIRAH") || r.Contains("UMM AL-QUWAIN") || r.Contains("UAE") || r.Contains("EMIRATES"))
+        {
+            return ("🇦🇪", "AE UAE", "background:#0284c7;color:#ffffff;border:1px solid #0369a1;font-weight:700;box-shadow:0 1px 2px rgba(2,132,199,0.25);");
+        }
+
+        if (r.Contains("CAIRO") || r.Contains("ALEXANDRIA") || r.Contains("GIZA") || r.Contains("SUEZ") || 
+            r.Contains("PORT SAID") || r.Contains("ALAMEIN") || r.Contains("EGYPT"))
+        {
+            return ("🇪🇬", "EG Egypt", "background:#d97706;color:#ffffff;border:1px solid #b45309;font-weight:700;box-shadow:0 1px 2px rgba(217,119,6,0.25);");
+        }
+
+        if (c == "SA" || c == "KSA" || c.Contains("SAUDI"))
+        {
+            return ("🇸🇦", "SA KSA", "background:#10b981;color:#ffffff;border:1px solid #059669;font-weight:700;box-shadow:0 1px 2px rgba(16,185,129,0.25);");
+        }
+
+        if (c == "AE" || c == "UAE" || c.Contains("EMIRATES"))
+        {
+            return ("🇦🇪", "AE UAE", "background:#0284c7;color:#ffffff;border:1px solid #0369a1;font-weight:700;box-shadow:0 1px 2px rgba(2,132,199,0.25);");
+        }
+
+        if (c == "EG" || c == "EGY" || c.Contains("EGYPT"))
+        {
+            return ("🇪🇬", "EG Egypt", "background:#d97706;color:#ffffff;border:1px solid #b45309;font-weight:700;box-shadow:0 1px 2px rgba(217,119,6,0.25);");
+        }
+
+        if (r.Contains("JORDAN") || r.Contains("AMMAN") || c == "JO" || c.Contains("JORDAN"))
+        {
+            return ("🇯🇴", "JO Jordan", "background:#0d9488;color:#ffffff;border:1px solid #0f766e;font-weight:700;box-shadow:0 1px 2px rgba(13,148,136,0.25);");
+        }
+
+        if (r.Contains("IRAQ") || r.Contains("BAGHDAD") || r.Contains("BASRA") || r.Contains("ERBIL") || c == "IQ" || c.Contains("IRAQ"))
+        {
+            return ("🇮🇶", "IQ Iraq", "background:#9333ea;color:#ffffff;border:1px solid #7e22ce;font-weight:700;box-shadow:0 1px 2px rgba(147,51,234,0.25);");
+        }
+
+        if (r.Contains("LEBANON") || r.Contains("BEIRUT") || c == "LB" || c.Contains("LEBANON"))
+        {
+            return ("🇱🇧", "LB Lebanon", "background:#4f46e5;color:#ffffff;border:1px solid #4338ca;font-weight:700;box-shadow:0 1px 2px rgba(79,70,229,0.25);");
+        }
+
+        if (r.Contains("SYRIA") || r.Contains("DAMASCUS") || c == "SY" || c.Contains("SYRIA"))
+        {
+            return ("🇸🇾", "SY Syria", "background:#e11d48;color:#ffffff;border:1px solid #be123c;font-weight:700;box-shadow:0 1px 2px rgba(225,29,72,0.25);");
+        }
+
+        return ("🌐", string.IsNullOrEmpty(c) ? "GCC" : c, "background:rgba(100,116,139,0.15);color:#475569;border:1px solid rgba(100,116,139,0.3);font-weight:700;");
+    }
+
+    private async Task OnPageChanged(int page)
+    {
+        _page = page;
+        await LoadLeads();
+    }
+
+    private async Task OnStageChanged(string? val)
+    {
+        _stageFilter = val;
+        _page = 1;
+        await LoadLeads();
+    }
+
+    private async Task OnSourceChanged(string? val)
+    {
+        _sourceFilter = val;
+        _page = 1;
+        await LoadLeads();
+    }
+
+    private async Task FilterByStage(string stage)
+    {
+        _stageFilter = _stageFilter == stage ? null : stage;
+        _page = 1;
+        await LoadLeads();
+    }
+
+    private Color StageColor(LeadStage stage) => stage switch
+    {
+        LeadStage.Won          => Color.Success,
+        LeadStage.Lost         => Color.Error,
+        LeadStage.Negotiating  => Color.Warning,
+        LeadStage.Quoted       => Color.Info,
+        LeadStage.Engaging     => Color.Primary,
+        LeadStage.Assigned     => Color.Secondary,
+        LeadStage.New          => Color.Default,
+        _                      => Color.Default
+    };
+
+    private string? GetMeedUrl(string? tenderRef)
+    {
+        if (string.IsNullOrWhiteSpace(tenderRef)) return null;
+
+        var clean = tenderRef.Trim();
+        if (clean.StartsWith("MEED-", StringComparison.OrdinalIgnoreCase))
+        {
+            var id = clean.Substring(5).Trim();
+            if (long.TryParse(id, out var numId))
+            {
+                return $"https://premium.meedprojects.com/Projects/Overview/{numId}";
+            }
+        }
+        else if (long.TryParse(clean, out var numId))
+        {
+            return $"https://premium.meedprojects.com/Projects/Overview/{numId}";
+        }
+        else if (clean.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || clean.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return clean;
+        }
+
+        return null;
+    }
+
+    private async Task OpenEmailDialog(LeadListDto lead)
+    {
+        var parameters = new DialogParameters
+        {
+            ["LeadId"] = lead.Id,
+            ["ContactName"] = lead.ContactName,
+            ["ContactEmail"] = lead.ContactEmail,
+            ["CompanyName"] = lead.CompanyName,
+            ["ProjectName"] = lead.ProjectName,
+            ["TenderNumber"] = lead.TenderNumber
+        };
+
+        var options = new DialogOptions
+        {
+            MaxWidth = MaxWidth.Medium,
+            FullWidth = true,
+            CloseButton = true,
+            BackdropClick = true
+        };
+
+        var dialog = await DialogService.ShowAsync<EmailComposeDialog>("Send Automated Email", parameters, options);
+        var result = await dialog.Result;
+        if (result != null && !result.Canceled)
+        {
+            await LoadLeads();
+        }
+    }
+}

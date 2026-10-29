@@ -1,0 +1,26 @@
+{
+  "messaging_product": "whatsapp",
+  "recipient_type": "individual",
+  "to": "966558664650",
+  "type": "interactive",
+  "interactive": {
+    "type": "button",
+    "body": {
+      "text": "Thank you for contacting Green Concrete Company 💚\nIf you need any further assistance, feel free to reach out again.\nHave a wonderful day!\n\nشكرًا لتواصلك مع شركة جرين للخرسانة الجاهزة 💚\nإذا احتجت أي مساعدة لاحقًا، لا تتردد في العودة إلينا.\nنتمنى لك يومًا سعيدًا!"
+    },
+    "footer": {
+      "text": "Green Concrete Company CJSC"
+    },
+    "action": {
+      "buttons": [
+        {
+          "type": "reply",
+          "reply": {
+            "id": "main_menu",
+            "title": "Main menu"
+          }
+        }
+      ]
+    }
+  }
+}

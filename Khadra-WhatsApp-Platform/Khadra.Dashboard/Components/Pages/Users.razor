@@ -1,0 +1,2062 @@
+@page "/users"
+
+@rendermode InteractiveServer
+
+@inject UserService UserSvc
+
+@inject AuthService Auth
+
+@inject ISnackbar Snackbar
+
+@inject IDialogService DialogService
+
+
+
+<PageTitle>User & Access Management — Khadra</PageTitle>
+
+
+
+<div class="users-page-container">
+
+
+
+    <!-- Header -->
+
+    <div class="users-header">
+
+        <div>
+
+            <h1 class="page-title">User & Access Management</h1>
+
+            <p class="page-subtitle">Configure team member credentials, roles, and granular page access for Khadra WhatsApp Suite</p>
+
+        </div>
+
+        <button class="add-user-btn" @onclick="OpenCreateDialog">
+
+            <MudIcon Icon="@Icons.Material.Filled.PersonAdd" Size="Size.Small" />
+
+            <span>Add New User</span>
+
+        </button>
+
+    </div>
+
+
+
+    @if (!Auth.HasPageAccess("users"))
+
+    {
+
+        <div class="access-denied-card">
+
+            <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Large" Class="lock-icon" />
+
+            <h2>Access Restricted</h2>
+
+            <p>You do not have permission to view or manage system users. Please contact the administrator.</p>
+
+        </div>
+
+    }
+
+    else if (_isLoading)
+
+    {
+
+        <div class="users-loading-wrap">
+
+            <MudProgressCircular Color="Color.Success" Indeterminate="true" Size="Size.Medium" />
+
+            <span>Loading user accounts...</span>
+
+        </div>
+
+    }
+
+    else
+
+    {
+
+        <!-- Summary Stats Ribbon -->
+
+        <div class="user-stats-ribbon">
+
+            <div class="stat-mini-card">
+
+                <span class="mini-label">Total Accounts</span>
+
+                <span class="mini-val">@_users.Count</span>
+
+            </div>
+
+            <div class="stat-mini-card">
+
+                <span class="mini-label">Active Users</span>
+
+                <span class="mini-val text-success">@_users.Count(u => u.IsActive)</span>
+
+            </div>
+
+            <div class="stat-mini-card">
+
+                <span class="mini-label">Administrators</span>
+
+                <span class="mini-val" style="color:#3b82f6;">@_users.Count(u => u.Role == "Admin")</span>
+
+            </div>
+
+            <div class="stat-mini-card">
+
+                <span class="mini-label">Support Agents</span>
+
+                <span class="mini-val" style="color:#22c55e;">@_users.Count(u => u.Role == "SupportAgent")</span>
+
+            </div>
+
+        </div>
+
+
+
+        <!-- Users Table Card -->
+
+        <div class="users-table-card">
+
+            <div class="table-search-bar">
+
+                <div class="search-input-wrap">
+
+                    <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" Class="search-icon" />
+
+                    <input type="text" 
+
+                           class="user-search-input" 
+
+                           placeholder="Filter users by name, username, or role..."
+
+                           @bind="_searchQuery"
+
+                           @bind:event="oninput" />
+
+                    @if (!string.IsNullOrEmpty(_searchQuery))
+
+                    {
+
+                        <button class="clear-btn" @onclick="() => _searchQuery = string.Empty">✕</button>
+
+                    }
+
+                </div>
+
+            </div>
+
+
+
+            <div class="table-responsive">
+
+                <table class="users-table">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>User</th>
+
+                            <th>Role</th>
+
+                            <th>Department</th>
+
+                            <th>Allowed Pages</th>
+
+                            <th>24h Outbound Rule</th>
+
+                            <th>Status</th>
+
+                            <th>Last Active</th>
+
+                            <th style="text-align:right;">Actions</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        @if (_filteredUsers.Count == 0)
+
+                        {
+
+                            <tr>
+
+                                <td colspan="7" class="empty-table-msg">No user accounts found matching your query.</td>
+
+                            </tr>
+
+                        }
+
+                        else
+
+                        {
+
+                            @foreach (var user in _filteredUsers)
+
+                            {
+
+                                <tr>
+
+                                    <td>
+
+                                        <div class="user-cell">
+
+                                            <div class="user-avatar-circle" style="@GetUserAvatarBg(user.Role)">
+
+                                                @GetInitials(user.FullName, user.Username)
+
+                                            </div>
+
+                                            <div class="user-info-text">
+
+                                                <span class="user-fullname">@user.FullName</span>
+
+                                                <span class="user-subtext">@@@user.Username @(string.IsNullOrWhiteSpace(user.Email) ? "" : $"• {user.Email}")</span>
+
+                                            </div>
+
+                                        </div>
+
+                                    </td>
+
+                                    <td>
+
+                                        <span class="role-badge role-@user.Role.ToLower()">@user.Role</span>
+
+                                    </td>
+
+                                    <td>
+
+                                        <span class="dept-badge dept-@((user.Department ?? "All").ToLower())">
+
+                                            @FormatDeptBadge(user.Department)
+
+                                        </span>
+
+                                    </td>
+
+                                    <td>
+
+                                        <div class="pages-chips-wrap">
+
+                                            @if (user.AllowedPages.Contains("dashboard"))
+
+                                            {
+
+                                                <span class="page-chip">Dashboard</span>
+
+                                            }
+
+                                            @if (user.AllowedPages.Contains("queries"))
+
+                                            {
+
+                                                <span class="page-chip wa-chip">Queries</span>
+
+                                            }
+
+                                            @if (user.AllowedPages.Contains("users"))
+
+                                            {
+
+                                                <span class="page-chip admin-chip">Users</span>
+
+                                            }
+
+                                        </div>
+
+                                    </td>
+
+                                    <td>
+
+                                        <button class="status-toggle-btn @(user.IsActive ? "active" : "inactive")" 
+
+                                                @onclick="() => ToggleUserStatus(user.Id)"
+
+                                                title="Click to toggle account status">
+
+                                            <span class="dot"></span>
+
+                                            <span>@(user.IsActive ? "Active" : "Disabled")</span>
+
+                                        </button>
+
+                                    </td>
+
+                                    <td>
+
+                                        <span class="time-text">
+
+                                            @(user.LastLoginAt.HasValue ? FormatTime(user.LastLoginAt.Value) : "Never logged in")
+
+                                        </span>
+
+                                    </td>
+
+                                    <td style="text-align:right;">
+
+                                        <div class="action-buttons-cell">
+
+                                            <button class="action-icon-btn edit-btn" @onclick="() => OpenEditDialog(user)" title="Edit User">
+
+                                                <MudIcon Icon="@Icons.Material.Filled.Edit" Size="Size.Small" />
+
+                                            </button>
+
+                                            @if (user.Username.ToLower() != "admin")
+
+                                            {
+
+                                                <button class="action-icon-btn delete-btn" @onclick="() => DeleteUser(user.Id, user.Username)" title="Delete User">
+
+                                                    <MudIcon Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" />
+
+                                                </button>
+
+                                            }
+
+                                        </div>
+
+                                    </td>
+
+                                </tr>
+
+                            }
+
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    }
+
+
+
+    <!-- Modal Form for Create / Edit User -->
+
+    @if (_showDialog)
+
+    {
+
+        <div class="modal-backdrop">
+
+            <div class="modal-card">
+
+                <div class="modal-header">
+
+                    <h3>@(_formModel.Id == 0 ? "Create New Dashboard User" : $"Edit User: {_formModel.Username}")</h3>
+
+                    <button class="close-modal-btn" @onclick="() => _showDialog = false">✕</button>
+
+                </div>
+
+
+
+                <div class="modal-body">
+
+                    @if (!string.IsNullOrEmpty(_dialogError))
+
+                    {
+
+                        <div class="dialog-error-alert">
+
+                            <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Size="Size.Small" />
+
+                            <span>@_dialogError</span>
+
+                        </div>
+
+                    }
+
+
+
+                    <div class="form-row">
+
+                        <div class="form-group">
+
+                            <label>Username *</label>
+
+                            <input type="text" 
+
+                                   class="form-input" 
+
+                                   placeholder="e.g. khalid" 
+
+                                   @bind="_formModel.Username" 
+
+                                   disabled="@(_formModel.Id > 0)" />
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label>Full Name *</label>
+
+                            <input type="text" 
+
+                                   class="form-input" 
+
+                                   placeholder="e.g. Khalid Al-Otaibi" 
+
+                                   @bind="_formModel.FullName" />
+
+                        </div>
+
+                    </div>
+
+
+
+                    <div class="form-row">
+
+                        <div class="form-group">
+
+                            <label>Email Address</label>
+
+                            <input type="email" 
+
+                                   class="form-input" 
+
+                                   placeholder="khalid@greenconcrete.sa" 
+
+                                   @bind="_formModel.Email" />
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label>Role</label>
+
+                            <select class="form-input" @bind="_formModel.Role">
+
+                                <option value="Admin">Administrator (Full Access)</option>
+
+                                <option value="SupportAgent">Support Agent (Queries & Chat)</option>
+
+                                <option value="Manager">Operations Manager</option>
+
+                                <option value="Viewer">Viewer (Read-Only)</option>
+
+                            </select>
+
+                        </div>
+
+                    </div>
+
+
+
+                    <div class="form-row">
+
+                        <div class="form-group">
+
+                            <label>Assigned Department *</label>
+
+                            <select class="form-input" @bind="_formModel.Department">
+
+                                <option value="All">All Departments (Master Admin / General)</option>
+
+                                <option value="Sales">Sales Department 💼</option>
+
+                                <option value="Operations">Operations & Command Center 🏗️</option>
+
+                                <option value="Helpdesk">Helpdesk & General Inquiries 🎧</option>
+
+                            </select>
+
+                        </div>
+
+                        <div class="form-group">
+
+                            <label>@(_formModel.Id == 0 ? "Password *" : "New Password (leave empty to keep current)")</label>
+
+                            <input type="password" 
+
+                                   class="form-input" 
+
+                                   placeholder="••••••••" 
+
+                                   @bind="_formModel.Password" />
+
+                        </div>
+
+                    </div>
+
+
+
+                    <div class="form-group">
+
+                        <label>Granular Page Access</label>
+
+                        <div class="checkbox-group">
+
+                            <label class="checkbox-item">
+
+                                <input type="checkbox" @bind="_formModel.CanAccessDashboard" />
+
+                                <span>Dashboard (/dashboard)</span>
+
+                            </label>
+
+                            <label class="checkbox-item">
+
+                                <input type="checkbox" @bind="_formModel.CanAccessQueries" />
+
+                                <span>Queries (/queries)</span>
+
+                            </label>
+
+                            <label class="checkbox-item">
+
+                                <input type="checkbox" @bind="_formModel.CanAccessUsers" />
+
+                                <span>Users & Access (/users)</span>
+
+                            </label>
+
+                        </div>
+
+                    </div>
+
+
+
+                    <div class="form-group security-window-group">
+
+                        <label class="form-label" style="font-weight:700; color:#10b981; margin-bottom:6px; display:block;">🛡️ 24-Hour WhatsApp Billing Safeguard</label>
+
+                        <label class="checkbox-item" style="align-items:flex-start; gap:8px;">
+
+                            <input type="checkbox" @bind="_formModel.CanBypass24hWindow" style="margin-top:3px;" />
+
+                            <div>
+
+                                <span class="security-toggle-title">Allow Outbound Messages Outside 24h Window (Bypass Free-Only Limitation)</span>
+
+                                <p class="security-toggle-desc">
+
+                                    When unchecked (recommended for standard agents), the user is strictly restricted to sending free messages within 24 hours of customer's last reply, protecting the company from Meta conversation charges.
+
+                                </p>
+
+                            </div>
+
+                        </label>
+
+                    </div>
+
+
+
+                    <div class="form-group">
+
+                        <label class="checkbox-item">
+
+                            <input type="checkbox" @bind="_formModel.IsActive" />
+
+                            <span><strong>Active Account</strong> (user can sign in)</span>
+
+                        </label>
+
+                    </div>
+
+                </div>
+
+
+
+                <div class="modal-footer">
+
+                    <button class="btn-cancel" @onclick="() => _showDialog = false">Cancel</button>
+
+                    <button class="btn-save" @onclick="SaveUserAsync" disabled="@_isSaving">
+
+                        @if (_isSaving)
+
+                        {
+
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Inherit" />
+
+                            <span>Saving...</span>
+
+                        }
+
+                        else
+
+                        {
+
+                            <span>@(_formModel.Id == 0 ? "Create User" : "Save Changes")</span>
+
+                        }
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    }
+
+
+
+</div>
+
+
+
+<style>
+
+.users-page-container {
+
+    padding: 24px 32px;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 20px;
+
+    font-family: 'Inter', sans-serif;
+
+}
+
+
+
+.users-header {
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    flex-wrap: wrap;
+
+    gap: 16px;
+
+    padding-bottom: 8px;
+
+    border-bottom: 1px solid var(--border-1);
+
+}
+
+
+
+.page-title {
+
+    font-size: 24px;
+
+    font-weight: 800;
+
+    color: var(--text-1);
+
+    margin: 0 0 4px;
+
+}
+
+
+
+.page-subtitle {
+
+    font-size: 13px;
+
+    color: var(--text-3);
+
+    margin: 0;
+
+}
+
+
+
+.add-user-btn {
+
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    padding: 10px 18px;
+
+    border-radius: 10px;
+
+    background: linear-gradient(135deg, #16a34a, #22c55e);
+
+    color: white;
+
+    font-size: 13px;
+
+    font-weight: 700;
+
+    border: none;
+
+    cursor: pointer;
+
+    box-shadow: 0 4px 14px rgba(34, 197, 94, 0.35);
+
+    transition: all 0.2s ease;
+
+}
+
+
+
+.add-user-btn:hover {
+
+    transform: translateY(-1px);
+
+    box-shadow: 0 6px 18px rgba(34, 197, 94, 0.45);
+
+}
+
+
+
+/* Access Denied */
+
+.access-denied-card {
+
+    text-align: center;
+
+    padding: 60px 20px;
+
+    background: var(--bg-card);
+
+    border: 1px solid var(--border-1);
+
+    border-radius: 16px;
+
+    color: var(--text-3);
+
+}
+
+
+
+.lock-icon {
+
+    font-size: 48px !important;
+
+    color: #ef4444;
+
+    margin-bottom: 12px;
+
+}
+
+
+
+.users-loading-wrap {
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 12px;
+
+    padding: 80px 20px;
+
+    color: var(--text-3);
+
+}
+
+
+
+/* Stats Ribbon */
+
+.user-stats-ribbon {
+
+    display: grid;
+
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+
+    gap: 14px;
+
+}
+
+
+
+.stat-mini-card {
+
+    padding: 14px 18px;
+
+    background: var(--bg-card);
+
+    border: 1px solid var(--border-1);
+
+    border-radius: 12px;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 4px;
+
+    box-shadow: var(--shadow-card);
+
+}
+
+
+
+.mini-label {
+
+    font-size: 11px;
+
+    font-weight: 700;
+
+    text-transform: uppercase;
+
+    color: var(--text-3);
+
+    letter-spacing: 0.5px;
+
+}
+
+
+
+.mini-val {
+
+    font-size: 22px;
+
+    font-weight: 800;
+
+    color: var(--text-1);
+
+}
+
+
+
+/* Table Card */
+
+.users-table-card {
+
+    background: var(--bg-card);
+
+    backdrop-filter: blur(12px);
+
+    border: 1px solid var(--border-1);
+
+    border-radius: 16px;
+
+    padding: 20px;
+
+    box-shadow: var(--shadow-card);
+
+}
+
+
+
+.table-search-bar {
+
+    margin-bottom: 16px;
+
+}
+
+
+
+.search-input-wrap {
+
+    position: relative;
+
+    display: flex;
+
+    align-items: center;
+
+    max-width: 400px;
+
+}
+
+
+
+.search-icon {
+
+    position: absolute;
+
+    left: 12px;
+
+    color: var(--text-3);
+
+}
+
+
+
+.user-search-input {
+
+    width: 100%;
+
+    padding: 8px 32px 8px 34px;
+
+    border-radius: 10px;
+
+    background: var(--bg-input);
+
+    border: 1px solid var(--border-1);
+
+    color: var(--text-1);
+
+    font-size: 13px;
+
+    outline: none;
+
+}
+
+
+
+.user-search-input:focus {
+
+    border-color: #22c55e;
+
+}
+
+
+
+.clear-btn {
+
+    position: absolute;
+
+    right: 10px;
+
+    background: none;
+
+    border: none;
+
+    color: var(--text-3);
+
+    font-size: 13px;
+
+    cursor: pointer;
+
+}
+
+
+
+.table-responsive {
+
+    overflow-x: auto;
+
+}
+
+
+
+.users-table {
+
+    width: 100%;
+
+    border-collapse: collapse;
+
+    font-size: 13px;
+
+}
+
+
+
+.users-table th {
+
+    text-align: left;
+
+    padding: 10px 14px;
+
+    color: var(--text-3);
+
+    font-weight: 600;
+
+    border-bottom: 1px solid var(--border-1);
+
+    font-size: 11px;
+
+    text-transform: uppercase;
+
+    letter-spacing: 0.5px;
+
+}
+
+
+
+.users-table td {
+
+    padding: 14px;
+
+    color: var(--text-1);
+
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+
+}
+
+
+
+.user-cell {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+
+}
+
+
+
+.user-avatar-circle {
+
+    width: 36px;
+
+    height: 36px;
+
+    border-radius: 50%;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    color: white;
+
+    font-weight: 700;
+
+    font-size: 12px;
+
+    flex-shrink: 0;
+
+}
+
+
+
+.user-info-text {
+
+    display: flex;
+
+    flex-direction: column;
+
+}
+
+
+
+.user-fullname {
+
+    font-weight: 700;
+
+    color: var(--text-1);
+
+}
+
+
+
+.user-subtext {
+
+    font-size: 11px;
+
+    color: var(--text-3);
+
+}
+
+
+
+.role-badge {
+
+    font-size: 11px;
+
+    font-weight: 700;
+
+    padding: 3px 8px;
+
+    border-radius: 6px;
+
+}
+
+
+
+.role-admin { background: rgba(59, 130, 246, 0.15); color: #3b82f6; }
+
+.role-supportagent { background: rgba(34, 197, 94, 0.15); color: #22c55e; }
+
+.role-manager { background: rgba(245, 158, 11, 0.15); color: #f59e0b; }
+
+.role-viewer { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
+
+
+
+.dept-badge {
+
+    font-size: 11px;
+
+    font-weight: 700;
+
+    padding: 3px 8px;
+
+    border-radius: 6px;
+
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 4px;
+
+}
+
+
+
+.dept-all { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
+
+.dept-sales { background: rgba(59, 130, 246, 0.15); color: #3b82f6; }
+
+.dept-operations { background: rgba(245, 158, 11, 0.15); color: #f59e0b; }
+
+.dept-helpdesk { background: rgba(34, 197, 94, 0.15); color: #22c55e; }
+
+
+
+.pages-chips-wrap {
+
+    display: flex;
+
+    gap: 4px;
+
+    flex-wrap: wrap;
+
+}
+
+
+
+.page-chip {
+
+    font-size: 10px;
+
+    font-weight: 600;
+
+    padding: 2px 6px;
+
+    border-radius: 6px;
+
+    background: var(--bg-hover);
+
+    color: var(--text-2);
+
+    border: 1px solid var(--border-1);
+
+}
+
+
+
+.wa-chip { color: #22c55e; border-color: rgba(34, 197, 94, 0.3); }
+
+.admin-chip { color: #3b82f6; border-color: rgba(59, 130, 246, 0.3); }
+
+
+
+.status-toggle-btn {
+
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 6px;
+
+    padding: 4px 10px;
+
+    border-radius: 20px;
+
+    font-size: 11px;
+
+    font-weight: 700;
+
+    border: none;
+
+    cursor: pointer;
+
+    transition: all 0.15s ease;
+
+}
+
+
+
+.status-toggle-btn.active {
+
+    background: rgba(34, 197, 94, 0.15);
+
+    color: #22c55e;
+
+}
+
+
+
+.status-toggle-btn.inactive {
+
+    background: rgba(239, 68, 68, 0.15);
+
+    color: #ef4444;
+
+}
+
+
+
+.status-toggle-btn .dot {
+
+    width: 6px;
+
+    height: 6px;
+
+    border-radius: 50%;
+
+}
+
+
+
+.status-toggle-btn.active .dot { background: #22c55e; }
+
+.status-toggle-btn.inactive .dot { background: #ef4444; }
+
+
+
+.time-text {
+
+    font-size: 12px;
+
+    color: var(--text-3);
+
+}
+
+
+
+.action-buttons-cell {
+
+    display: flex;
+
+    justify-content: flex-end;
+
+    gap: 8px;
+
+}
+
+
+
+.action-icon-btn {
+
+    width: 32px;
+
+    height: 32px;
+
+    border-radius: 8px;
+
+    border: 1px solid var(--border-1);
+
+    background: var(--bg-hover);
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    cursor: pointer;
+
+    transition: all 0.15s ease;
+
+}
+
+
+
+.edit-btn { color: #3b82f6; }
+
+.edit-btn:hover { background: rgba(59, 130, 246, 0.2); }
+
+
+
+.delete-btn { color: #ef4444; }
+
+.delete-btn:hover { background: rgba(239, 68, 68, 0.2); }
+
+
+
+.empty-table-msg {
+
+    text-align: center;
+
+    padding: 30px;
+
+    color: var(--text-3);
+
+}
+
+
+
+/* Modal */
+
+.modal-backdrop {
+
+    position: fixed;
+
+    top: 0;
+
+    left: 0;
+
+    right: 0;
+
+    bottom: 0;
+
+    background: rgba(0, 0, 0, 0.65);
+
+    backdrop-filter: blur(4px);
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    z-index: 1000;
+
+    padding: 20px;
+
+}
+
+
+
+.modal-card {
+
+    width: 100%;
+
+    max-width: 520px;
+
+    background: var(--bg-card-solid, #0f172a);
+
+    border: 1px solid var(--border-1);
+
+    border-radius: 18px;
+
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+
+    overflow: hidden;
+
+}
+
+
+
+.modal-header {
+
+    padding: 16px 20px;
+
+    border-bottom: 1px solid var(--border-1);
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+}
+
+
+
+.modal-header h3 {
+
+    margin: 0;
+
+    font-size: 16px;
+
+    font-weight: 700;
+
+    color: var(--text-1);
+
+}
+
+
+
+.close-modal-btn {
+
+    background: none;
+
+    border: none;
+
+    color: var(--text-3);
+
+    font-size: 16px;
+
+    cursor: pointer;
+
+}
+
+
+
+.modal-body {
+
+    padding: 20px;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 14px;
+
+}
+
+
+
+.dialog-error-alert {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    padding: 10px 14px;
+
+    border-radius: 10px;
+
+    background: rgba(239, 68, 68, 0.15);
+
+    border: 1px solid rgba(239, 68, 68, 0.3);
+
+    color: #fca5a5;
+
+    font-size: 12px;
+
+}
+
+
+
+.form-row {
+
+    display: grid;
+
+    grid-template-columns: 1fr 1fr;
+
+    gap: 12px;
+
+}
+
+
+
+.form-group {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 6px;
+
+}
+
+
+
+.form-group label {
+
+    font-size: 11px;
+
+    font-weight: 600;
+
+    color: var(--text-3);
+
+    text-transform: uppercase;
+
+}
+
+
+
+.form-input {
+
+    width: 100%;
+
+    padding: 9px 12px;
+
+    border-radius: 8px;
+
+    background: var(--bg-input);
+
+    border: 1px solid var(--border-1);
+
+    color: var(--text-1);
+
+    font-size: 13px;
+
+    outline: none;
+
+}
+
+
+
+.form-input:focus {
+
+    border-color: #22c55e;
+
+}
+
+
+
+.checkbox-group {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 8px;
+
+    padding: 10px 14px;
+
+    background: var(--bg-hover);
+
+    border-radius: 8px;
+
+    border: 1px solid var(--border-1);
+
+}
+
+
+
+.checkbox-item {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    font-size: 12px;
+
+    color: var(--text-2);
+
+    cursor: pointer;
+
+}
+
+
+
+.modal-footer {
+
+    padding: 14px 20px;
+
+    border-top: 1px solid var(--border-1);
+
+    display: flex;
+
+    justify-content: flex-end;
+
+    gap: 10px;
+
+}
+
+
+
+.btn-cancel {
+
+    padding: 8px 16px;
+
+    border-radius: 8px;
+
+    background: var(--bg-hover);
+
+    border: 1px solid var(--border-1);
+
+    color: var(--text-2);
+
+    font-size: 13px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+}
+
+
+
+.btn-save {
+
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 6px;
+
+    padding: 8px 18px;
+
+    border-radius: 8px;
+
+    background: linear-gradient(135deg, #16a34a, #22c55e);
+
+    color: white;
+
+    border: none;
+
+    font-size: 13px;
+
+    font-weight: 700;
+
+    cursor: pointer;
+
+}
+
+
+
+
+
+/* 24-Hour Window Permission Badges & Safeguards */
+
+.window-perm-pill {
+
+    display: inline-flex;
+
+    align-items: center;
+
+    padding: 3px 8px;
+
+    border-radius: 6px;
+
+    font-size: 0.68rem;
+
+    font-weight: 700;
+
+    letter-spacing: 0.3px;
+
+    white-space: nowrap;
+
+}
+
+.window-perm-pill.free-only {
+
+    background: rgba(16, 185, 129, 0.12);
+
+    color: #34d399;
+
+    border: 1px solid rgba(16, 185, 129, 0.3);
+
+}
+
+.window-perm-pill.bypass-allowed {
+
+    background: rgba(245, 158, 11, 0.14);
+
+    color: #fbbf24;
+
+    border: 1px solid rgba(245, 158, 11, 0.35);
+
+}
+
+.security-window-group {
+
+    background: rgba(16, 185, 129, 0.05);
+
+    border: 1px solid rgba(16, 185, 129, 0.2);
+
+    border-radius: 10px;
+
+    padding: 12px;
+
+    margin-bottom: 14px;
+
+}
+
+
+
+
+
+.security-toggle-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #111827;
+}
+.security-toggle-desc {
+    font-size: 0.72rem;
+    color: #4b5563;
+    margin: 3px 0 0 0;
+    line-height: 1.4;
+}
+[data-theme="dark"] .security-toggle-title {
+    color: #f3f4f6;
+}
+[data-theme="dark"] .security-toggle-desc {
+    color: #9ca3af;
+}
+
+</style>
+
+
+
+@code {
+
+    private List<DashboardUser> _users = new();
+
+    private List<DashboardUser> _filteredUsers = new();
+
+    private bool _isLoading = true;
+
+    private string _searchQuery = "";
+
+
+
+    private bool _showDialog = false;
+
+    private bool _isSaving = false;
+
+    private string? _dialogError;
+
+    private UserFormModel _formModel = new();
+
+
+
+    protected override async Task OnInitializedAsync()
+
+    {
+
+        await LoadUsersAsync();
+
+    }
+
+
+
+    private async Task LoadUsersAsync()
+
+    {
+
+        _isLoading = true;
+
+        try
+
+        {
+
+            _users = await UserSvc.GetUsersAsync();
+
+            ApplyFilter();
+
+        }
+
+        catch (Exception ex)
+
+        {
+
+            Snackbar.Add($"Failed to load users: {ex.Message}", Severity.Error);
+
+        }
+
+        finally
+
+        {
+
+            _isLoading = false;
+
+        }
+
+    }
+
+
+
+    private void ApplyFilter()
+
+    {
+
+        if (string.IsNullOrWhiteSpace(_searchQuery))
+
+        {
+
+            _filteredUsers = _users.ToList();
+
+            return;
+
+        }
+
+
+
+        var q = _searchQuery.Trim().ToLowerInvariant();
+
+        _filteredUsers = _users.Where(u =>
+
+            u.Username.ToLowerInvariant().Contains(q) ||
+
+            u.FullName.ToLowerInvariant().Contains(q) ||
+
+            (u.Email != null && u.Email.ToLowerInvariant().Contains(q)) ||
+
+            u.Role.ToLowerInvariant().Contains(q) ||
+
+            (u.Department != null && u.Department.ToLowerInvariant().Contains(q))
+
+        ).ToList();
+
+    }
+
+
+
+    private void OpenCreateDialog()
+
+    {
+
+        _formModel = new UserFormModel
+
+        {
+
+            Role = "SupportAgent",
+
+            Department = "Sales",
+
+            CanAccessDashboard = true,
+
+            CanAccessQueries = true,
+
+            CanAccessUsers = false,
+
+            CanBypass24hWindow = false,
+
+            IsActive = true
+
+        };
+
+        _dialogError = null;
+
+        _showDialog = true;
+
+    }
+
+
+
+    private void OpenEditDialog(DashboardUser user)
+
+    {
+
+        _formModel = new UserFormModel
+
+        {
+
+            Id = user.Id,
+
+            Username = user.Username,
+
+            FullName = user.FullName,
+
+            Email = user.Email,
+
+            Role = user.Role,
+
+            Department = user.Department ?? "All",
+
+            CanAccessDashboard = user.AllowedPages.Contains("dashboard"),
+
+            CanAccessQueries = user.AllowedPages.Contains("queries"),
+
+            CanAccessUsers = user.AllowedPages.Contains("users"),
+
+            CanBypass24hWindow = user.CanBypass24hWindow,
+
+            IsActive = user.IsActive
+
+        };
+
+        _dialogError = null;
+
+        _showDialog = true;
+
+    }
+
+
+
+    private static string FormatDeptBadge(string? dept) => (dept?.Trim().ToLowerInvariant()) switch
+
+    {
+
+        "sales" => "💼 Sales",
+
+        "operations" => "🏗️ Operations",
+
+        "helpdesk" => "🎧 Helpdesk",
+
+        _ => "🌐 All (Admin)"
+
+    };
+
+
+
+    private async Task SaveUserAsync()
+
+    {
+
+        _isSaving = true;
+
+        _dialogError = null;
+
+        try
+
+        {
+
+            if (_formModel.Id == 0)
+
+            {
+
+                var result = await UserSvc.CreateUserAsync(_formModel);
+
+                if (result.Success)
+
+                {
+
+                    Snackbar.Add(result.Message, Severity.Success);
+
+                    _showDialog = false;
+
+                    await LoadUsersAsync();
+
+                }
+
+                else
+
+                {
+
+                    _dialogError = result.Message;
+
+                }
+
+            }
+
+            else
+
+            {
+
+                var result = await UserSvc.UpdateUserAsync(_formModel);
+
+                if (result.Success)
+
+                {
+
+                    Snackbar.Add(result.Message, Severity.Success);
+
+                    _showDialog = false;
+
+                    await LoadUsersAsync();
+
+                }
+
+                else
+
+                {
+
+                    _dialogError = result.Message;
+
+                }
+
+            }
+
+        }
+
+        catch (Exception ex)
+
+        {
+
+            _dialogError = ex.Message;
+
+        }
+
+        finally
+
+        {
+
+            _isSaving = false;
+
+        }
+
+    }
+
+
+
+    private async Task ToggleUserStatus(int id)
+
+    {
+
+        var success = await UserSvc.ToggleUserStatusAsync(id);
+
+        if (success)
+
+        {
+
+            Snackbar.Add("User status toggled.", Severity.Info);
+
+            await LoadUsersAsync();
+
+        }
+
+    }
+
+
+
+    private async Task DeleteUser(int id, string username)
+
+    {
+
+        var success = await UserSvc.DeleteUserAsync(id);
+
+        if (success)
+
+        {
+
+            Snackbar.Add($"User {username} deleted.", Severity.Warning);
+
+            await LoadUsersAsync();
+
+        }
+
+    }
+
+
+
+    private static string GetUserAvatarBg(string role) => role switch
+
+    {
+
+        "Admin" => "background: linear-gradient(135deg, #2563eb, #1d4ed8);",
+
+        "Manager" => "background: linear-gradient(135deg, #d97706, #b45309);",
+
+        _ => "background: linear-gradient(135deg, #16a34a, #22c55e);"
+
+    };
+
+
+
+    private static string GetInitials(string fullName, string username)
+
+    {
+
+        if (!string.IsNullOrWhiteSpace(fullName))
+
+        {
+
+            var parts = fullName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+            if (parts.Length >= 2) return $"{parts[0][0]}{parts[1][0]}".ToUpper();
+
+            if (fullName.Length >= 2) return fullName.Substring(0, 2).ToUpper();
+
+        }
+
+        if (!string.IsNullOrWhiteSpace(username) && username.Length >= 2) return username.Substring(0, 2).ToUpper();
+
+        return "US";
+
+    }
+
+
+
+    private static string FormatTime(DateTime dt)
+
+    {
+
+        var diff = DateTime.UtcNow - dt;
+
+        if (diff.TotalMinutes < 1) return "Just now";
+
+        if (diff.TotalMinutes < 60) return $"{(int)diff.TotalMinutes}m ago";
+
+        if (diff.TotalHours < 24) return $"{(int)diff.TotalHours}h ago";
+
+        if (diff.TotalDays < 7) return $"{(int)diff.TotalDays}d ago";
+
+        return dt.ToString("MMM dd, yyyy");
+
+    }
+
+}
+

@@ -1,0 +1,129 @@
+{
+  "version": "6.3",
+  "screens": [
+    {
+      "id": "GET_HELP",
+      "title": "Get help",
+      "terminal": false,
+      "data": {},
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "get_help_form",
+            "children": [
+              {
+                "type": "TextInput",
+                "name": "name",
+                "label": "Name",
+                "input-type": "text",
+                "required": true
+              },
+              {
+                "type": "TextInput",
+                "name": "order_number",
+                "label": "Order number",
+                "input-type": "number",
+                "required": true
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "topic",
+                "label": "Choose a topic",
+                "required": true,
+                "data-source": [
+                  { "id": "orders_payments", "title": "Orders and payments" },
+                  { "id": "maintenance", "title": "Maintenance" },
+                  { "id": "delivery", "title": "Delivery" },
+                  { "id": "returns", "title": "Returns" },
+                  { "id": "other", "title": "Other" }
+                ]
+              },
+              {
+                "type": "Footer",
+                "label": "Done",
+                "on-click-action": {
+                  "name": "navigate",
+                  "next": {
+                    "type": "screen",
+                    "name": "DESCRIBE_ISSUE"
+                  },
+                  "payload": {
+                    "name": "${form.name}",
+                    "order_number": "${form.order_number}",
+                    "topic": "${form.topic}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "DESCRIBE_ISSUE",
+      "title": "Get help",
+      "terminal": true,
+      "data": {
+        "name": {
+          "type": "string",
+          "__example__": "asdfa"
+        },
+        "order_number": {
+          "type": "string",
+          "__example__": "489"
+        },
+        "topic": {
+          "type": "string",
+          "__example__": "returns"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "describe_issue_form",
+            "children": [
+              {
+                "type": "RadioButtonsGroup",
+                "name": "topic",
+                "label": "Choose a topic",
+                "required": true,
+                "init-value": "${data.topic}",
+                "data-source": [
+                  { "id": "orders_payments", "title": "Orders and payments" },
+                  { "id": "maintenance", "title": "Maintenance" },
+                  { "id": "delivery", "title": "Delivery" },
+                  { "id": "returns", "title": "Returns" },
+                  { "id": "other", "title": "Other" }
+                ]
+              },
+              {
+                "type": "TextArea",
+                "name": "description",
+                "label": "Description of issue (optional)",
+                "required": false,
+                "max-length": 600
+              },
+              {
+                "type": "Footer",
+                "label": "Done",
+                "on-click-action": {
+                  "name": "complete",
+                  "payload": {
+                    "name": "${data.name}",
+                    "order_number": "${data.order_number}",
+                    "topic": "${form.topic}",
+                    "description": "${form.description}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

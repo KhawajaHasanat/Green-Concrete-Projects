@@ -1,0 +1,1398 @@
+@page "/users"
+@inject UserApiService UserSvc
+@inject AuthStateService Auth
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+<PageTitle>Users & Access Control — AION ERP</PageTitle>
+
+@if (!Auth.IsAdmin)
+{
+    <div style="padding:48px 24px;text-align:center;max-width:600px;margin:40px auto;background:var(--bg-card-solid);border:1px solid var(--border-1);border-radius:16px;box-shadow:var(--shadow-card);">
+        <div style="width:64px;height:64px;border-radius:50%;background:rgba(239,68,68,0.12);color:#ef4444;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+            <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Large" />
+        </div>
+        <h2 style="font-size:1.4rem;font-weight:700;color:var(--text-1);margin-bottom:8px;">Access Restricted</h2>
+        <p style="color:var(--text-2);font-size:0.92rem;line-height:1.5;margin-bottom:24px;">
+            Only system administrators can access User &amp; Permission Management. Please contact your administrator if you need access.
+        </p>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick='() => Nav.NavigateTo("dashboard")'>
+            Return to Dashboard
+        </MudButton>
+    </div>
+}
+else
+{
+    <div class="users-page-container">
+        
+        <!-- Header -->
+        <div class="users-header">
+            <div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <h1 class="users-title">Users &amp; Access Control</h1>
+                    <span class="users-badge-admin">Admin Only</span>
+                </div>
+                <p class="users-subtitle">
+                    Create team accounts, assign business roles, and grant granular page-level permissions across the CRM.
+                </p>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;">
+                <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@Icons.Material.Filled.Refresh"
+                           OnClick="LoadDataAsync" Disabled="_isLoading" Style="border-radius:10px;text-transform:none;font-weight:600;">
+                    Refresh
+                </MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd"
+                           OnClick="OpenCreateModal" Style="border-radius:10px;text-transform:none;font-weight:700;box-shadow:0 4px 14px rgba(46,204,113,0.35);">
+                    Add New User
+                </MudButton>
+            </div>
+        </div>
+
+        <!-- Metric KPI Cards -->
+        <div class="users-kpi-grid">
+            <div class="users-kpi-card">
+                <div class="kpi-icon-box" style="background:rgba(99,102,241,0.12);color:#6366f1;">
+                    <MudIcon Icon="@Icons.Material.Filled.Group" />
+                </div>
+                <div>
+                    <div class="kpi-label">Total Users</div>
+                    <div class="kpi-value">@(_stats?.TotalUsers ?? _users.Count)</div>
+                </div>
+            </div>
+
+            <div class="users-kpi-card">
+                <div class="kpi-icon-box" style="background:rgba(16,185,129,0.12);color:#10b981;">
+                    <MudIcon Icon="@Icons.Material.Filled.CheckCircle" />
+                </div>
+                <div>
+                    <div class="kpi-label">Active Users</div>
+                    <div class="kpi-value" style="color:#10b981;">@(_stats?.ActiveUsers ?? _users.Count(u => u.IsActive))</div>
+                </div>
+            </div>
+
+            <div class="users-kpi-card">
+                <div class="kpi-icon-box" style="background:rgba(239,68,68,0.12);color:#ef4444;">
+                    <MudIcon Icon="@Icons.Material.Filled.Block" />
+                </div>
+                <div>
+                    <div class="kpi-label">Inactive / Suspended</div>
+                    <div class="kpi-value" style="color:#ef4444;">@(_stats?.InactiveUsers ?? _users.Count(u => !u.IsActive))</div>
+                </div>
+            </div>
+
+            <div class="users-kpi-card">
+                <div class="kpi-icon-box" style="background:rgba(168,85,247,0.12);color:#a855f7;">
+                    <MudIcon Icon="@Icons.Material.Filled.AdminPanelSettings" />
+                </div>
+                <div>
+                    <div class="kpi-label">Administrators</div>
+                    <div class="kpi-value" style="color:#a855f7;">@(_stats?.AdminCount ?? _users.Count(u => u.Role == UserRole.Admin))</div>
+                </div>
+            </div>
+
+            <div class="users-kpi-card">
+                <div class="kpi-icon-box" style="background:rgba(245,158,11,0.12);color:#f59e0b;">
+                    <MudIcon Icon="@Icons.Material.Filled.Badge" />
+                </div>
+                <div>
+                    <div class="kpi-label">Sales Reps</div>
+                    <div class="kpi-value" style="color:#f59e0b;">@(_stats?.SalesCount ?? _users.Count(u => u.Role == UserRole.Sales))</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="users-filter-bar">
+            <div style="flex:1;max-width:360px;">
+                <MudTextField @bind-Value="_searchQuery" Placeholder="Search by name, email, or role..."
+                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                              Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              Style="background:var(--bg-card-solid);border-radius:10px;" />
+            </div>
+
+            <div style="display:flex;gap:10px;align-items:center;">
+                <div class="role-filter-select">
+                    <select value="@_roleFilter" @onchange="OnRoleFilterChanged">
+                        <option value="">All Roles (@_users.Count)</option>
+                        <option value="Admin">Administrators (@_users.Count(u => u.Role == UserRole.Admin))</option>
+                        <option value="Manager">Managers (@_users.Count(u => u.Role == UserRole.Manager))</option>
+                        <option value="Sales">Sales Reps (@_users.Count(u => u.Role == UserRole.Sales))</option>
+                        <option value="Dispatch">Dispatch (@_users.Count(u => u.Role == UserRole.Dispatch))</option>
+                        <option value="Finance">Finance (@_users.Count(u => u.Role == UserRole.Finance))</option>
+                    </select>
+                </div>
+
+                <div class="role-filter-select">
+                    <select value="@_statusFilter" @onchange="OnStatusFilterChanged">
+                        <option value="">All Statuses</option>
+                        <option value="active">Active Only</option>
+                        <option value="inactive">Inactive Only</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Users Table -->
+        <div class="users-table-card">
+            @if (_isLoading)
+            {
+                <div style="padding:60px;text-align:center;">
+                    <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" />
+                    <div style="margin-top:16px;color:var(--text-3);font-size:0.9rem;">Loading user directory &amp; permissions...</div>
+                </div>
+            }
+            else if (!FilteredUsers.Any())
+            {
+                <div style="padding:60px;text-align:center;">
+                    <MudIcon Icon="@Icons.Material.Outlined.PersonOff" Size="Size.Large" Style="color:var(--text-3);font-size:48px;" />
+                    <div style="font-weight:700;font-size:1.1rem;color:var(--text-1);margin-top:12px;">No Users Found</div>
+                    <div style="color:var(--text-3);font-size:0.85rem;margin-top:4px;">Try adjusting your search query or role filter.</div>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="users-table">
+                        <thead>
+                            <tr>
+                                <th>User Profile</th>
+                                <th>System Role</th>
+                                <th>Status</th>
+                                <th>Page Permissions</th>
+                                <th>Created Date</th>
+                                <th style="text-align:right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var user in FilteredUsers)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="user-cell">
+                                            <div class="user-avatar-circle" style="background:@GetRoleColor(user.Role, true);color:@GetRoleColor(user.Role, false);">
+                                                @(string.IsNullOrWhiteSpace(user.FullName) ? user.Email.Substring(0, 2).ToUpper() : GetInitials(user.FullName))
+                                            </div>
+                                            <div>
+                                                <div class="user-cell-name">
+                                                    @(string.IsNullOrWhiteSpace(user.FullName) ? user.Email.Split('@')[0] : user.FullName)
+                                                    @if (user.Email.Equals(Auth.UserEmail, StringComparison.OrdinalIgnoreCase))
+                                                    {
+                                                        <span class="user-self-pill">You</span>
+                                                    }
+                                                </div>
+                                                <div class="user-cell-email">@user.Email</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="role-badge" style="background:@GetRoleColor(user.Role, true);color:@GetRoleColor(user.Role, false);">
+                                            @user.Role
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <button class="status-toggle-btn @(user.IsActive ? "active" : "inactive")"
+                                                @onclick="() => ToggleUserStatusAsync(user)"
+                                                title="Click to toggle status">
+                                            <span class="status-dot"></span>
+                                            <span>@(user.IsActive ? "Active" : "Suspended")</span>
+                                        </button>
+                                    </td>
+                                    <td>
+                                        @if (user.Role == UserRole.Admin)
+                                        {
+                                            <span class="pages-chip all">
+                                                <MudIcon Icon="@Icons.Material.Filled.Stars" Size="Size.Small" Style="font-size:14px;" />
+                                                Full Access (All Pages)
+                                            </span>
+                                        }
+                                        else if (user.AllowedPages == null || !user.AllowedPages.Any())
+                                        {
+                                            <span class="pages-chip all" style="background:rgba(59,130,246,0.1);color:#3b82f6;">
+                                                Role Defaults (All Pages)
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <div class="pages-chips-container">
+                                                <span class="pages-chip count">@user.AllowedPages.Count Pages</span>
+                                                @foreach (var pageKey in user.AllowedPages.Take(3))
+                                                {
+                                                    <span class="pages-chip mini">@GetPageDisplayName(pageKey)</span>
+                                                }
+                                                @if (user.AllowedPages.Count > 3)
+                                                {
+                                                    <span class="pages-chip more">+@(user.AllowedPages.Count - 3) more</span>
+                                                }
+                                            </div>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div style="font-size:0.82rem;color:var(--text-2);font-weight:600;">@user.CreatedAt.ToString("MMM dd, yyyy")</div>
+                                        <div style="font-size:0.72rem;color:var(--text-3);">
+                                            @(user.LastLoginAt.HasValue ? $"Active {user.LastLoginAt.Value.ToString("MMM dd")}" : "Never logged in")
+                                        </div>
+                                    </td>
+                                    <td style="text-align:right;">
+                                        <div style="display:inline-flex;align-items:center;gap:6px;">
+                                            <button class="action-btn edit" @onclick="() => OpenEditModal(user)" title="Edit User & Permissions">
+                                                <MudIcon Icon="@Icons.Material.Filled.Edit" Size="Size.Small" />
+                                            </button>
+                                            <button class="action-btn key" @onclick="() => OpenPasswordModal(user)" title="Change Password">
+                                                <MudIcon Icon="@Icons.Material.Filled.VpnKey" Size="Size.Small" />
+                                            </button>
+                                            @if (!user.Email.Equals(Auth.UserEmail, StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                <button class="action-btn delete" @onclick="() => ConfirmDeleteUser(user)" title="Delete User">
+                                                    <MudIcon Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" />
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<!-- ============================================================
+     CREATE / EDIT USER MODAL
+     ============================================================ -->
+@if (_showUserModal)
+{
+    <div class="users-modal-backdrop" @onclick="CloseUserModal"></div>
+    <div class="users-modal">
+        <div class="modal-header">
+            <div>
+                <h3 class="modal-title">@(_isEditing ? "Edit User & Page Permissions" : "Add New Team Member")</h3>
+                <div class="modal-subtitle">
+                    @(_isEditing ? $"Update profile, role, and page access for {_editUserEmail}" : "Create a new CRM account and configure accessible modules.")
+                </div>
+            </div>
+            <button class="modal-close-btn" @onclick="CloseUserModal">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <!-- Basic Information -->
+            <div class="form-section-title">Account Details</div>
+            
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+                <div>
+                    <label class="form-label">First Name</label>
+                    <input type="text" class="form-input" @bind="_formFirstName" placeholder="e.g. Abdullah" />
+                </div>
+                <div>
+                    <label class="form-label">Last Name</label>
+                    <input type="text" class="form-input" @bind="_formLastName" placeholder="e.g. Al-Otaibi" />
+                </div>
+            </div>
+
+            <div style="margin-bottom:14px;">
+                <label class="form-label">Email Address <span style="color:#ef4444;">*</span></label>
+                <input type="email" class="form-input" @bind="_formEmail" placeholder="e.g. abdullah@greenconcrete.sa" disabled="@_isEditing" />
+            </div>
+
+            <div style="margin-bottom:14px;">
+                <label class="form-label">
+                    @(_isEditing ? "New Password (Leave blank to keep existing)" : "Password *")
+                </label>
+                <input type="password" class="form-input" @bind="_formPassword" placeholder="@(_isEditing ? "•••••••• (Unchanged)" : "Min 6 characters")" />
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px;">
+                <div>
+                    <label class="form-label">System Role <span style="color:#ef4444;">*</span></label>
+                    <select class="form-input" @bind="_formRole">
+                        <option value="@UserRole.Sales">Sales Representative</option>
+                        <option value="@UserRole.Manager">Sales Manager</option>
+                        <option value="@UserRole.Dispatch">Dispatch &amp; Plant Coordinator</option>
+                        <option value="@UserRole.Finance">Finance &amp; Contracts</option>
+                        <option value="@UserRole.Admin">Administrator (Full Access)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Account Status</label>
+                    <div style="display:flex;align-items:center;height:42px;gap:10px;">
+                        <MudSwitch @bind-Value="_formIsActive" Color="Color.Success" />
+                        <span style="font-weight:600;font-size:0.88rem;color:var(--text-1);">
+                            @(_formIsActive ? "Active" : "Suspended")
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page-Level Access Control Matrix -->
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <div>
+                    <div class="form-section-title" style="margin-bottom:2px;">Page-Level Access Control</div>
+                    <div style="font-size:0.75rem;color:var(--text-3);">Select which CRM pages this user can view and access.</div>
+                </div>
+                @if (_formRole != UserRole.Admin)
+                {
+                    <div style="display:flex;gap:8px;">
+                        <button type="button" class="matrix-quick-btn" @onclick="SelectAllPages">Select All</button>
+                        <button type="button" class="matrix-quick-btn" @onclick="ClearAllPages">Clear All</button>
+                    </div>
+                }
+            </div>
+
+            @if (_formRole == UserRole.Admin)
+            {
+                <div class="admin-notice-box">
+                    <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small" Style="color:#a855f7;flex-shrink:0;" />
+                    <div style="font-size:0.82rem;color:var(--text-1);line-height:1.4;">
+                        <strong>Administrator Privileges:</strong> Users with the <em>Admin</em> role automatically have full unrestricted access to every platform module, pipeline, and settings page.
+                    </div>
+                </div>
+            }
+            else
+            {
+                <!-- Permission Groups -->
+                <div class="permissions-matrix">
+                    @foreach (var categoryGroup in AvailablePages.GroupBy(p => p.Category))
+                    {
+                        <div class="permission-group">
+                            <div class="permission-group-title">@categoryGroup.Key</div>
+                            <div class="permission-grid">
+                                @foreach (var pageItem in categoryGroup)
+                                {
+                                    var isChecked = _selectedPages.Contains(pageItem.Key);
+                                    <div class="permission-item @(isChecked ? "checked" : "")" @onclick="() => TogglePagePermission(pageItem.Key)">
+                                        <div class="perm-checkbox @(isChecked ? "checked" : "")">
+                                            @if (isChecked)
+                                            {
+                                                <span>✓</span>
+                                            }
+                                        </div>
+                                        <div class="perm-info">
+                                            <div class="perm-title">@pageItem.Title</div>
+                                            <div class="perm-desc">@pageItem.Description</div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="modal-footer">
+            <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="CloseUserModal" Disabled="_isSaving"
+                       Style="border-radius:10px;text-transform:none;">
+                Cancel
+            </MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveUserAsync" Disabled="_isSaving"
+                       Style="border-radius:10px;text-transform:none;font-weight:700;">
+                @if (_isSaving)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="margin-right:8px;" />
+                    <span>Saving...</span>
+                }
+                else
+                {
+                    <span>@(_isEditing ? "Save Changes" : "Create User")</span>
+                }
+            </MudButton>
+        </div>
+    </div>
+}
+
+<!-- ============================================================
+     CHANGE PASSWORD MODAL
+     ============================================================ -->
+@if (_showPasswordModal && _targetUserForPassword != null)
+{
+    <div class="users-modal-backdrop" @onclick="ClosePasswordModal"></div>
+    <div class="users-modal" style="max-width:440px;">
+        <div class="modal-header">
+            <div>
+                <h3 class="modal-title">Reset Password</h3>
+                <div class="modal-subtitle">For @_targetUserForPassword.FullName (@_targetUserForPassword.Email)</div>
+            </div>
+            <button class="modal-close-btn" @onclick="ClosePasswordModal">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div style="margin-bottom:16px;">
+                <label class="form-label">New Password <span style="color:#ef4444;">*</span></label>
+                <input type="password" class="form-input" @bind="_newPasswordInput" placeholder="Min 6 characters" />
+            </div>
+            <div style="margin-bottom:16px;">
+                <label class="form-label">Confirm Password <span style="color:#ef4444;">*</span></label>
+                <input type="password" class="form-input" @bind="_confirmPasswordInput" placeholder="Re-enter new password" />
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="ClosePasswordModal" Disabled="_isSavingPassword"
+                       Style="border-radius:10px;text-transform:none;">
+                Cancel
+            </MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveNewPasswordAsync" Disabled="_isSavingPassword"
+                       Style="border-radius:10px;text-transform:none;font-weight:700;">
+                @if (_isSavingPassword)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="margin-right:8px;" />
+                    <span>Updating...</span>
+                }
+                else
+                {
+                    <span>Update Password</span>
+                }
+            </MudButton>
+        </div>
+    </div>
+}
+
+<!-- ============================================================
+     DELETE CONFIRMATION MODAL
+     ============================================================ -->
+@if (_showDeleteModal && _targetUserForDelete != null)
+{
+    <div class="users-modal-backdrop" @onclick="() => _showDeleteModal = false"></div>
+    <div class="users-modal" style="max-width:440px;">
+        <div class="modal-header">
+            <h3 class="modal-title" style="color:#ef4444;">Delete User Account</h3>
+            <button class="modal-close-btn" @onclick="() => _showDeleteModal = false">✕</button>
+        </div>
+
+        <div class="modal-body" style="text-align:center;padding:24px 16px;">
+            <div style="width:54px;height:54px;border-radius:50%;background:rgba(239,68,68,0.1);color:#ef4444;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+                <MudIcon Icon="@Icons.Material.Filled.Warning" Size="Size.Large" />
+            </div>
+            <div style="font-weight:700;font-size:1.05rem;color:var(--text-1);margin-bottom:6px;">
+                Are you sure you want to delete this user?
+            </div>
+            <div style="font-size:0.88rem;color:var(--text-2);margin-bottom:16px;">
+                <strong>@_targetUserForDelete.FullName</strong> (@_targetUserForDelete.Email)<br/>
+                This action cannot be undone.
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="() => _showDeleteModal = false" Disabled="_isDeleting"
+                       Style="border-radius:10px;text-transform:none;">
+                Cancel
+            </MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="ExecuteDeleteUserAsync" Disabled="_isDeleting"
+                       Style="border-radius:10px;text-transform:none;font-weight:700;">
+                @if (_isDeleting)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="margin-right:8px;" />
+                    <span>Deleting...</span>
+                }
+                else
+                {
+                    <span>Confirm Delete</span>
+                }
+            </MudButton>
+        </div>
+    </div>
+}
+
+<style>
+    .users-page-container {
+        padding: 24px;
+        max-width: 1400px;
+        margin: 0 auto;
+    }
+
+    .users-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 24px;
+        flex-wrap: wrap;
+        gap: 16px;
+    }
+
+    .users-title {
+        font-size: 1.6rem;
+        font-weight: 800;
+        color: var(--text-1);
+        margin: 0;
+    }
+
+    .users-badge-admin {
+        background: rgba(168, 85, 247, 0.12);
+        color: #a855f7;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 3px 8px;
+        border-radius: 6px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .users-subtitle {
+        color: var(--text-3);
+        font-size: 0.88rem;
+        margin-top: 4px;
+        margin-bottom: 0;
+    }
+
+    /* KPI Grid */
+    .users-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+
+    .users-kpi-card {
+        background: var(--bg-card-solid);
+        border: 1px solid var(--border-1);
+        border-radius: 14px;
+        padding: 16px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        box-shadow: var(--shadow-card);
+    }
+
+    .kpi-icon-box {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .kpi-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--text-3);
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+
+    .kpi-value {
+        font-size: 1.4rem;
+        font-weight: 800;
+        color: var(--text-1);
+        margin-top: 2px;
+    }
+
+    /* Filter Bar */
+    .users-filter-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+    }
+
+    .role-filter-select select {
+        background: var(--bg-card-solid);
+        color: var(--text-1);
+        border: 1px solid var(--border-1);
+        border-radius: 10px;
+        padding: 8px 14px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        outline: none;
+        cursor: pointer;
+    }
+
+    /* Users Table Card */
+    .users-table-card {
+        background: var(--bg-card-solid);
+        border: 1px solid var(--border-1);
+        border-radius: 16px;
+        box-shadow: var(--shadow-card);
+        overflow: hidden;
+    }
+
+    .table-responsive {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .users-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .users-table th {
+        background: var(--bg-hover);
+        padding: 14px 18px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-3);
+        border-bottom: 1px solid var(--border-1);
+    }
+
+    .users-table td {
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--border-1);
+        vertical-align: middle;
+    }
+
+    .users-table tr:hover {
+        background: var(--bg-hover);
+    }
+
+    .user-cell {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .user-avatar-circle {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 0.85rem;
+        flex-shrink: 0;
+    }
+
+    .user-cell-name {
+        font-weight: 700;
+        font-size: 0.92rem;
+        color: var(--text-1);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .user-self-pill {
+        font-size: 0.65rem;
+        font-weight: 700;
+        background: rgba(16, 185, 129, 0.15);
+        color: #10b981;
+        padding: 1px 6px;
+        border-radius: 4px;
+        text-transform: uppercase;
+    }
+
+    .user-cell-email {
+        font-size: 0.78rem;
+        color: var(--text-3);
+    }
+
+    .role-badge {
+        display: inline-block;
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 3px 10px;
+        border-radius: 6px;
+    }
+
+    .status-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .status-toggle-btn.active {
+        background: rgba(16, 185, 129, 0.12);
+        color: #10b981;
+        border-color: rgba(16, 185, 129, 0.25);
+    }
+    .status-toggle-btn.active .status-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #10b981;
+    }
+    .status-toggle-btn.inactive {
+        background: rgba(239, 68, 68, 0.1);
+        color: #ef4444;
+        border-color: rgba(239, 68, 68, 0.25);
+    }
+    .status-toggle-btn.inactive .status-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #ef4444;
+    }
+
+    .pages-chips-container {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        align-items: center;
+    }
+
+    .pages-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 6px;
+    }
+    .pages-chip.all {
+        background: rgba(168, 85, 247, 0.12);
+        color: #a855f7;
+    }
+    .pages-chip.count {
+        background: rgba(46, 204, 113, 0.15);
+        color: #27ae60;
+        font-weight: 700;
+    }
+    .pages-chip.mini {
+        background: var(--bg-hover);
+        color: var(--text-2);
+        border: 1px solid var(--border-1);
+    }
+    .pages-chip.more {
+        background: transparent;
+        color: var(--text-3);
+        font-size: 0.70rem;
+    }
+
+    .action-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: 1px solid var(--border-1);
+        background: var(--bg-card);
+        color: var(--text-2);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .action-btn:hover {
+        background: var(--bg-hover);
+        color: var(--text-1);
+    }
+    .action-btn.edit:hover {
+        border-color: #6366f1;
+        color: #6366f1;
+    }
+    .action-btn.key:hover {
+        border-color: #f59e0b;
+        color: #f59e0b;
+    }
+    .action-btn.delete:hover {
+        border-color: #ef4444;
+        color: #ef4444;
+    }
+
+    /* Modal */
+    .users-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(4px);
+        z-index: 9998;
+    }
+
+    .users-modal {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 720px;
+        max-width: calc(100vw - 32px);
+        max-height: calc(100vh - 48px);
+        background: var(--bg-card-solid);
+        border: 1px solid var(--border-1);
+        border-radius: 18px;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .modal-header {
+        padding: 20px 24px;
+        border-bottom: 1px solid var(--border-1);
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+    }
+
+    .modal-title {
+        font-size: 1.25rem;
+        font-weight: 800;
+        color: var(--text-1);
+        margin: 0;
+    }
+
+    .modal-subtitle {
+        font-size: 0.8rem;
+        color: var(--text-3);
+        margin-top: 3px;
+    }
+
+    .modal-close-btn {
+        background: none;
+        border: none;
+        font-size: 1.2rem;
+        color: var(--text-3);
+        cursor: pointer;
+        padding: 4px;
+        border-radius: 6px;
+    }
+    .modal-close-btn:hover {
+        color: var(--text-1);
+    }
+
+    .modal-body {
+        padding: 20px 24px;
+        overflow-y: auto;
+        flex: 1;
+    }
+
+    .modal-footer {
+        padding: 16px 24px;
+        border-top: 1px solid var(--border-1);
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        background: var(--bg-hover);
+    }
+
+    .form-section-title {
+        font-size: 0.85rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-1);
+        margin-bottom: 12px;
+    }
+
+    .form-label {
+        display: block;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--text-2);
+        margin-bottom: 6px;
+    }
+
+    .form-input {
+        width: 100%;
+        height: 42px;
+        background: var(--bg-card);
+        border: 1px solid var(--border-1);
+        border-radius: 10px;
+        padding: 0 14px;
+        font-size: 0.9rem;
+        color: var(--text-1);
+        outline: none;
+        box-sizing: border-box;
+        transition: border-color 0.15s;
+    }
+    .form-input:focus {
+        border-color: var(--clr-primary);
+    }
+    .form-input:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .matrix-quick-btn {
+        background: var(--bg-card);
+        border: 1px solid var(--border-1);
+        border-radius: 6px;
+        padding: 3px 8px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--clr-primary);
+        cursor: pointer;
+    }
+    .matrix-quick-btn:hover {
+        background: var(--bg-hover);
+    }
+
+    .admin-notice-box {
+        background: rgba(168, 85, 247, 0.08);
+        border: 1px solid rgba(168, 85, 247, 0.25);
+        border-radius: 10px;
+        padding: 12px 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .permissions-matrix {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .permission-group {
+        background: var(--bg-hover);
+        border: 1px solid var(--border-1);
+        border-radius: 12px;
+        padding: 12px 14px;
+    }
+
+    .permission-group-title {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: var(--text-3);
+        margin-bottom: 10px;
+        letter-spacing: 0.4px;
+    }
+
+    .permission-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 8px;
+    }
+
+    .permission-item {
+        background: var(--bg-card-solid);
+        border: 1px solid var(--border-1);
+        border-radius: 8px;
+        padding: 10px 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .permission-item:hover {
+        border-color: var(--clr-primary);
+    }
+    .permission-item.checked {
+        border-color: rgba(46, 204, 113, 0.5);
+        background: rgba(46, 204, 113, 0.05);
+    }
+
+    .perm-checkbox {
+        width: 20px;
+        height: 20px;
+        border-radius: 5px;
+        border: 1.5px solid var(--border-1);
+        background: var(--bg-card);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        font-weight: 800;
+        flex-shrink: 0;
+    }
+    .perm-checkbox.checked {
+        background: #10b981;
+        border-color: #10b981;
+        color: #fff;
+    }
+
+    .perm-title {
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: var(--text-1);
+    }
+
+    .perm-desc {
+        font-size: 0.72rem;
+        color: var(--text-3);
+        margin-top: 2px;
+    }
+</style>
+
+@code {
+    private List<UserListDto> _users = [];
+    private UserStatsDto? _stats;
+    private bool _isLoading = true;
+    private string _searchQuery = "";
+    private string _roleFilter = "";
+    private string _statusFilter = "";
+
+    // Modal state
+    private bool _showUserModal = false;
+    private bool _isEditing = false;
+    private int _editingUserId = 0;
+    private string _editUserEmail = "";
+    private bool _isSaving = false;
+
+    // Form inputs
+    private string _formFirstName = "";
+    private string _formLastName = "";
+    private string _formEmail = "";
+    private string _formPassword = "";
+    private UserRole _formRole = UserRole.Sales;
+    private bool _formIsActive = true;
+    private HashSet<string> _selectedPages = new(StringComparer.OrdinalIgnoreCase);
+
+    // Password modal
+    private bool _showPasswordModal = false;
+    private UserListDto? _targetUserForPassword;
+    private string _newPasswordInput = "";
+    private string _confirmPasswordInput = "";
+    private bool _isSavingPassword = false;
+
+    // Delete modal
+    private bool _showDeleteModal = false;
+    private UserListDto? _targetUserForDelete;
+    private bool _isDeleting = false;
+
+    private List<PagePermissionItem> AvailablePages => UserApiService.GetAllAvailablePages();
+
+    private IEnumerable<UserListDto> FilteredUsers
+    {
+        get
+        {
+            var result = _users.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(_searchQuery))
+            {
+                var q = _searchQuery.Trim().ToLowerInvariant();
+                result = result.Where(u =>
+                    u.FullName.ToLowerInvariant().Contains(q) ||
+                    u.Email.ToLowerInvariant().Contains(q) ||
+                    u.Role.ToString().ToLowerInvariant().Contains(q));
+            }
+
+            if (!string.IsNullOrWhiteSpace(_roleFilter) && Enum.TryParse<UserRole>(_roleFilter, out var r))
+            {
+                result = result.Where(u => u.Role == r);
+            }
+
+            if (_statusFilter == "active")
+            {
+                result = result.Where(u => u.IsActive);
+            }
+            else if (_statusFilter == "inactive")
+            {
+                result = result.Where(u => !u.IsActive);
+            }
+
+            return result;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.IsAdmin)
+        {
+            await LoadDataAsync();
+        }
+    }
+
+    private async Task LoadDataAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var usersTask = UserSvc.GetUsersAsync();
+            var statsTask = UserSvc.GetStatsAsync();
+            await Task.WhenAll(usersTask, statsTask);
+
+            _users = await usersTask;
+            _stats = await statsTask;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading users: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void OnRoleFilterChanged(ChangeEventArgs e)
+    {
+        _roleFilter = e.Value?.ToString() ?? "";
+    }
+
+    private void OnStatusFilterChanged(ChangeEventArgs e)
+    {
+        _statusFilter = e.Value?.ToString() ?? "";
+    }
+
+    private void OpenCreateModal()
+    {
+        _isEditing = false;
+        _editingUserId = 0;
+        _formFirstName = "";
+        _formLastName = "";
+        _formEmail = "";
+        _formPassword = "";
+        _formRole = UserRole.Sales;
+        _formIsActive = true;
+        _selectedPages.Clear();
+
+        // Default pages for new sales user
+        _selectedPages.Add("dashboard");
+        _selectedPages.Add("leads/pipeline");
+        _selectedPages.Add("leads");
+        _selectedPages.Add("companies");
+        _selectedPages.Add("projects");
+        _selectedPages.Add("calling-module");
+        _selectedPages.Add("email-module");
+        _selectedPages.Add("whatsapp-support");
+
+        _showUserModal = true;
+    }
+
+    private void OpenEditModal(UserListDto user)
+    {
+        _isEditing = true;
+        _editingUserId = user.Id;
+        _editUserEmail = user.Email;
+        _formFirstName = user.FirstName;
+        _formLastName = user.LastName;
+        _formEmail = user.Email;
+        _formPassword = ""; // Optional on edit
+        _formRole = user.Role;
+        _formIsActive = user.IsActive;
+
+        _selectedPages = new HashSet<string>(user.AllowedPages ?? [], StringComparer.OrdinalIgnoreCase);
+        _showUserModal = true;
+    }
+
+    private void CloseUserModal() => _showUserModal = false;
+
+    private void TogglePagePermission(string key)
+    {
+        if (_formRole == UserRole.Admin) return;
+        if (!_selectedPages.Add(key))
+        {
+            _selectedPages.Remove(key);
+        }
+    }
+
+    private void SelectAllPages()
+    {
+        foreach (var p in AvailablePages)
+        {
+            _selectedPages.Add(p.Key);
+        }
+    }
+
+    private void ClearAllPages()
+    {
+        _selectedPages.Clear();
+    }
+
+    private async Task SaveUserAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_formEmail))
+        {
+            Snackbar.Add("Email address is required.", Severity.Warning);
+            return;
+        }
+
+        if (!_isEditing && string.IsNullOrWhiteSpace(_formPassword))
+        {
+            Snackbar.Add("Password is required for new users.", Severity.Warning);
+            return;
+        }
+
+        _isSaving = true;
+        try
+        {
+            var pagesList = _formRole == UserRole.Admin ? null : _selectedPages.ToList();
+
+            if (_isEditing)
+            {
+                var req = new UpdateUserRequest(
+                    _editingUserId,
+                    _formEmail,
+                    string.IsNullOrWhiteSpace(_formPassword) ? null : _formPassword,
+                    _formFirstName,
+                    _formLastName,
+                    _formRole,
+                    _formIsActive,
+                    pagesList
+                );
+
+                var res = await UserSvc.UpdateUserAsync(_editingUserId, req);
+                if (res?.Success == true)
+                {
+                    Snackbar.Add("User updated successfully.", Severity.Success);
+                    _showUserModal = false;
+                    await LoadDataAsync();
+                }
+                else
+                {
+                    Snackbar.Add(res?.Errors?.FirstOrDefault() ?? "Failed to update user.", Severity.Error);
+                }
+            }
+            else
+            {
+                var req = new CreateUserRequest(
+                    _formEmail,
+                    _formPassword,
+                    _formFirstName,
+                    _formLastName,
+                    _formRole,
+                    _formIsActive,
+                    pagesList
+                );
+
+                var res = await UserSvc.CreateUserAsync(req);
+                if (res?.Success == true)
+                {
+                    Snackbar.Add("User created successfully.", Severity.Success);
+                    _showUserModal = false;
+                    await LoadDataAsync();
+                }
+                else
+                {
+                    Snackbar.Add(res?.Errors?.FirstOrDefault() ?? "Failed to create user.", Severity.Error);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"An error occurred: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task ToggleUserStatusAsync(UserListDto user)
+    {
+        var res = await UserSvc.ToggleStatusAsync(user.Id);
+        if (res?.Success == true)
+        {
+            var statusStr = !user.IsActive ? "Activated" : "Suspended";
+            Snackbar.Add($"User {user.FullName} is now {statusStr}.", Severity.Info);
+            await LoadDataAsync();
+        }
+        else
+        {
+            Snackbar.Add(res?.Errors?.FirstOrDefault() ?? "Failed to update user status.", Severity.Error);
+        }
+    }
+
+    private void OpenPasswordModal(UserListDto user)
+    {
+        _targetUserForPassword = user;
+        _newPasswordInput = "";
+        _confirmPasswordInput = "";
+        _showPasswordModal = true;
+    }
+
+    private void ClosePasswordModal() => _showPasswordModal = false;
+
+    private async Task SaveNewPasswordAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newPasswordInput) || _newPasswordInput.Length < 6)
+        {
+            Snackbar.Add("Password must be at least 6 characters long.", Severity.Warning);
+            return;
+        }
+
+        if (_newPasswordInput != _confirmPasswordInput)
+        {
+            Snackbar.Add("Passwords do not match.", Severity.Warning);
+            return;
+        }
+
+        if (_targetUserForPassword == null) return;
+
+        _isSavingPassword = true;
+        try
+        {
+            var res = await UserSvc.ChangePasswordAsync(_targetUserForPassword.Id, _newPasswordInput);
+            if (res?.Success == true)
+            {
+                Snackbar.Add($"Password updated successfully for {_targetUserForPassword.FullName}.", Severity.Success);
+                _showPasswordModal = false;
+            }
+            else
+            {
+                Snackbar.Add(res?.Errors?.FirstOrDefault() ?? "Failed to change password.", Severity.Error);
+            }
+        }
+        finally
+        {
+            _isSavingPassword = false;
+        }
+    }
+
+    private void ConfirmDeleteUser(UserListDto user)
+    {
+        _targetUserForDelete = user;
+        _showDeleteModal = true;
+    }
+
+    private async Task ExecuteDeleteUserAsync()
+    {
+        if (_targetUserForDelete == null) return;
+        _isDeleting = true;
+        try
+        {
+            var res = await UserSvc.DeleteUserAsync(_targetUserForDelete.Id);
+            if (res?.Success == true)
+            {
+                Snackbar.Add($"User {_targetUserForDelete.FullName} was deleted.", Severity.Success);
+                _showDeleteModal = false;
+                await LoadDataAsync();
+            }
+            else
+            {
+                Snackbar.Add(res?.Errors?.FirstOrDefault() ?? "Failed to delete user.", Severity.Error);
+            }
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+
+    private static string GetInitials(string fullName)
+    {
+        var parts = fullName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "U";
+        if (parts.Length == 1) return parts[0].Substring(0, Math.Min(2, parts[0].Length)).ToUpper();
+        return $"{parts[0][0]}{parts[1][0]}".ToUpper();
+    }
+
+    private static string GetPageDisplayName(string pageKey) => pageKey switch
+    {
+        "dashboard" => "Dashboard",
+        "leads/pipeline" => "Pipeline",
+        "market-intelligence" => "Market Intel",
+        "calling-module" => "Calling & AI",
+        "leads" => "Leads",
+        "companies" => "Companies",
+        "contacts" => "Contacts",
+        "projects" => "Projects",
+        "opportunities" => "Deals",
+        "quotations" => "Quotes",
+        "contracts" => "Contracts",
+        "activities" => "Activities",
+        _ => pageKey
+    };
+
+    private static string GetRoleColor(UserRole role, bool isBackground) => (role, isBackground) switch
+    {
+        (UserRole.Admin, true) => "rgba(168, 85, 247, 0.12)",
+        (UserRole.Admin, false) => "#a855f7",
+        (UserRole.Manager, true) => "rgba(99, 102, 241, 0.12)",
+        (UserRole.Manager, false) => "#6366f1",
+        (UserRole.Sales, true) => "rgba(16, 185, 129, 0.12)",
+        (UserRole.Sales, false) => "#10b981",
+        (UserRole.Dispatch, true) => "rgba(245, 158, 11, 0.12)",
+        (UserRole.Dispatch, false) => "#f59e0b",
+        (UserRole.Finance, true) => "rgba(59, 130, 246, 0.12)",
+        (UserRole.Finance, false) => "#3b82f6",
+        _ => isBackground ? "rgba(156, 163, 175, 0.12)" : "#9ca3af"
+    };
+}
