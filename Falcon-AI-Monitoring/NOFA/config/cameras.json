@@ -1,0 +1,502 @@
+{
+  "rtsp_defaults": {
+    "username": "admin",
+    "password": "admin1234",
+    "port": 554,
+    "channel_path": "Streaming/Channels/1"
+  },
+  "cameras": {
+    "192.168.1.252": {
+      "device_id": "D1",
+      "room_name": "Catching_Room_Block_A",
+      "friendly_name": "Catching Room Block A",
+      "block": "Block A"
+    },
+    "192.168.4.10": {
+      "device_id": "D2",
+      "room_name": "Hanger_PTZ_Block_A",
+      "friendly_name": "Hanger PTZ Camera Block A",
+      "block": "Block A"
+    },
+    "192.168.11.41": {
+      "device_id": "D3",
+      "room_name": "Room_01",
+      "friendly_name": "Room 01 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.11.1": {
+      "device_id": "D4",
+      "room_name": "Nest_01",
+      "friendly_name": "Room 01 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.42": {
+      "device_id": "D5",
+      "room_name": "Room_02",
+      "friendly_name": "Room 02 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.11.2": {
+      "device_id": "D6",
+      "room_name": "Nest_02",
+      "friendly_name": "Room 02 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.43": {
+      "device_id": "D7",
+      "room_name": "Room_03",
+      "friendly_name": "Room 03 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.11.3": {
+      "device_id": "D8",
+      "room_name": "Nest_03",
+      "friendly_name": "Room 03 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.44": {
+      "device_id": "D9",
+      "room_name": "Room_04",
+      "friendly_name": "Room 04 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.11.4": {
+      "device_id": "D10",
+      "room_name": "Nest_04",
+      "friendly_name": "Room 04 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.45": {
+      "device_id": "D11",
+      "room_name": "Room_05",
+      "friendly_name": "Room 05 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.11.5": {
+      "device_id": "D12",
+      "room_name": "Nest_05",
+      "friendly_name": "Room 05 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.46": {
+      "device_id": "D13",
+      "room_name": "Room_06",
+      "friendly_name": "Room 06 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.11.6": {
+      "device_id": "D14",
+      "room_name": "Nest_06",
+      "friendly_name": "Room 06 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.47": {
+      "device_id": "D15",
+      "room_name": "Room_07",
+      "friendly_name": "Room 07 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.11.7": {
+      "device_id": "D16",
+      "room_name": "Nest_07",
+      "friendly_name": "Room 07 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.48": {
+      "device_id": "D17",
+      "room_name": "Room_08",
+      "friendly_name": "Room 08 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.11.8": {
+      "device_id": "D18",
+      "room_name": "Nest_08",
+      "friendly_name": "Room 08 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.49": {
+      "device_id": "D19",
+      "room_name": "Room_09",
+      "friendly_name": "Room 09 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.11.9": {
+      "device_id": "D20",
+      "room_name": "Nest_09",
+      "friendly_name": "Room 09 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.50": {
+      "device_id": "D21",
+      "room_name": "Room_10",
+      "friendly_name": "Room 10 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.70": {
+      "device_id": "D22",
+      "room_name": "Nest_10",
+      "friendly_name": "Room 10 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.51": {
+      "device_id": "D23",
+      "room_name": "Room_11",
+      "friendly_name": "Room 11 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.72": {
+      "device_id": "D24",
+      "room_name": "Nest_11",
+      "friendly_name": "Room 11 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.52": {
+      "device_id": "D25",
+      "room_name": "Room_12",
+      "friendly_name": "Room 12 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.74": {
+      "device_id": "D26",
+      "room_name": "Nest_12",
+      "friendly_name": "Room 12 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.53": {
+      "device_id": "D27",
+      "room_name": "Room_13",
+      "friendly_name": "Room 13 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.76": {
+      "device_id": "D28",
+      "room_name": "Nest_13",
+      "friendly_name": "Room 13 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.54": {
+      "device_id": "D29",
+      "room_name": "Room_14",
+      "friendly_name": "Room 14 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.78": {
+      "device_id": "D30",
+      "room_name": "Nest_14",
+      "friendly_name": "Room 14 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.55": {
+      "device_id": "D31",
+      "room_name": "Room_15",
+      "friendly_name": "Room 15 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.80": {
+      "device_id": "D32",
+      "room_name": "Nest_15",
+      "friendly_name": "Room 15 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.56": {
+      "device_id": "D33",
+      "room_name": "Room_16",
+      "friendly_name": "Room 16 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.82": {
+      "device_id": "D34",
+      "room_name": "Nest_16",
+      "friendly_name": "Room 16 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.57": {
+      "device_id": "D35",
+      "room_name": "Room_17",
+      "friendly_name": "Room 17 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.84": {
+      "device_id": "D36",
+      "room_name": "Nest_17",
+      "friendly_name": "Room 17 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.58": {
+      "device_id": "D37",
+      "room_name": "Room_18",
+      "friendly_name": "Room 18 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.86": {
+      "device_id": "D38",
+      "room_name": "Nest_18",
+      "friendly_name": "Room 18 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.59": {
+      "device_id": "D39",
+      "room_name": "Room_19",
+      "friendly_name": "Room 19 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.88": {
+      "device_id": "D40",
+      "room_name": "Nest_19",
+      "friendly_name": "Room 19 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.60": {
+      "device_id": "D41",
+      "room_name": "Room_20",
+      "friendly_name": "Room 20 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.90": {
+      "device_id": "D42",
+      "room_name": "Nest_20",
+      "friendly_name": "Room 20 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.61": {
+      "device_id": "D43",
+      "room_name": "Room_21",
+      "friendly_name": "Room 21 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.32": {
+      "device_id": "D44",
+      "room_name": "Nest_21",
+      "friendly_name": "Room 21 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.62": {
+      "device_id": "D45",
+      "room_name": "Room_22",
+      "friendly_name": "Room 22 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.34": {
+      "device_id": "D46",
+      "room_name": "Nest_22",
+      "friendly_name": "Room 22 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.63": {
+      "device_id": "D47",
+      "room_name": "Room_23",
+      "friendly_name": "Room 23 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.36": {
+      "device_id": "D48",
+      "room_name": "Nest_23",
+      "friendly_name": "Room 23 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.64": {
+      "device_id": "D49",
+      "room_name": "Room_24",
+      "friendly_name": "Room 24 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.38": {
+      "device_id": "D50",
+      "room_name": "Nest_24",
+      "friendly_name": "Room 24 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.65": {
+      "device_id": "D51",
+      "room_name": "Room_25",
+      "friendly_name": "Room 25 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.40": {
+      "device_id": "D52",
+      "room_name": "Nest_25",
+      "friendly_name": "Room 25 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.66": {
+      "device_id": "D53",
+      "room_name": "Room_26",
+      "friendly_name": "Room 26 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.42": {
+      "device_id": "D54",
+      "room_name": "Nest_26",
+      "friendly_name": "Room 26 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.67": {
+      "device_id": "D55",
+      "room_name": "Room_27",
+      "friendly_name": "Room 27 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.44": {
+      "device_id": "D56",
+      "room_name": "Nest_27",
+      "friendly_name": "Room 27 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.68": {
+      "device_id": "D57",
+      "room_name": "Room_28",
+      "friendly_name": "Room 28 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.46": {
+      "device_id": "D58",
+      "room_name": "Nest_28",
+      "friendly_name": "Room 28 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.69": {
+      "device_id": "D59",
+      "room_name": "Room_29",
+      "friendly_name": "Room 29 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.48": {
+      "device_id": "D60",
+      "room_name": "Nest_29",
+      "friendly_name": "Room 29 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.70": {
+      "device_id": "D61",
+      "room_name": "Room_30",
+      "friendly_name": "Room 30 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.50": {
+      "device_id": "D62",
+      "room_name": "Nest_30",
+      "friendly_name": "Room 30 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.71": {
+      "device_id": "D63",
+      "room_name": "Room_31",
+      "friendly_name": "Room 31 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.12": {
+      "device_id": "D64",
+      "room_name": "Nest_31",
+      "friendly_name": "Room 31 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.72": {
+      "device_id": "D65",
+      "room_name": "Room_32",
+      "friendly_name": "Room 32 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.14": {
+      "device_id": "D66",
+      "room_name": "Nest_32",
+      "friendly_name": "Room 32 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.73": {
+      "device_id": "D67",
+      "room_name": "Room_33",
+      "friendly_name": "Room 33 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.16": {
+      "device_id": "D68",
+      "room_name": "Nest_33",
+      "friendly_name": "Room 33 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.74": {
+      "device_id": "D69",
+      "room_name": "Room_34",
+      "friendly_name": "Room 34 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.18": {
+      "device_id": "D70",
+      "room_name": "Nest_34",
+      "friendly_name": "Room 34 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.75": {
+      "device_id": "D71",
+      "room_name": "Room_35",
+      "friendly_name": "Room 35 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.20": {
+      "device_id": "D72",
+      "room_name": "Nest_35",
+      "friendly_name": "Room 35 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.76": {
+      "device_id": "D73",
+      "room_name": "Room_36",
+      "friendly_name": "Room 36 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.22": {
+      "device_id": "D74",
+      "room_name": "Nest_36",
+      "friendly_name": "Room 36 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.77": {
+      "device_id": "D75",
+      "room_name": "Room_37",
+      "friendly_name": "Room 37 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.24": {
+      "device_id": "D76",
+      "room_name": "Nest_37",
+      "friendly_name": "Room 37 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.78": {
+      "device_id": "D77",
+      "room_name": "Room_38",
+      "friendly_name": "Room 38 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.26": {
+      "device_id": "D78",
+      "room_name": "Nest_38",
+      "friendly_name": "Room 38 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.79": {
+      "device_id": "D79",
+      "room_name": "Room_39",
+      "friendly_name": "Room 39 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.28": {
+      "device_id": "D80",
+      "room_name": "Nest_39",
+      "friendly_name": "Room 39 Nest Camera",
+      "block": "Block A"
+    },
+    "192.168.11.80": {
+      "device_id": "D81",
+      "room_name": "Room_40",
+      "friendly_name": "Room 40 Main Camera",
+      "block": "Block A"
+    },
+    "192.168.1.30": {
+      "device_id": "D82",
+      "room_name": "Nest_40",
+      "friendly_name": "Room 40 Nest Camera",
+      "block": "Block A"
+    }
+  }
+}

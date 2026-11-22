@@ -11,7 +11,8 @@ Green-Concrete-Projects/
 ├── 🗄️ Database/                     # Zero-Data SQL Schemas (CRMLeads, WhatsAppDb, MeedRunner)
 ├── 🏢 GreenConcrete-CRM/            # Core CRM Web & API + WebRTC Telephony & Voice Bot
 ├── 🔍 Meed-Scraper-Intelligence/    # Automated MEED Project Scraper & Ingestion Pipeline
-└── 💬 Khadra-WhatsApp-Platform/     # Meta Cloud API Webhook & Operations Support Hub
+├── 💬 Khadra-WhatsApp-Platform/     # Meta Cloud API Webhook & Operations Support Hub
+└── 🦅 Falcon-AI-Monitoring/         # Multi-Site Aviary AI Computer Vision (Alamaria, UAE, NOFA)
 ```
 
 ---
@@ -36,6 +37,11 @@ Green-Concrete-Projects/
 ### 4. [Database Schemas](./Database/README.md)
 * Zero-data DDL SQL scripts for SQL Server (LocalDB, SQL Express, or Enterprise).
 * Instantly creates all tables, primary keys, foreign keys, indexes, and default admin accounts with zero customer records.
+
+### 5. [Falcon-AI-Monitoring](./Falcon-AI-Monitoring/README.md)
+* Multi-site deep learning AI computer vision monitoring aviary health, couple/eating behaviors, and room occupancy.
+* **Sites Included**: **Alamaria** (Rooms 201–210), **UAE** (UAE regional aviary & dashboard), and **NOFA** (Rooms 01–40 & NOFA dashboard).
+* **Models**: Ultralytics YOLO & custom ONNX models (`couple100best`, `Eatingbest100`, `best100`, `yolo11l`, `yolo26l`).
 
 ---
 

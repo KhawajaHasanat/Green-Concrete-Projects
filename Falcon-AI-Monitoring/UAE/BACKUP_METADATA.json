@@ -1,0 +1,10 @@
+{
+  "backup_timestamp": "2026-11-02 18:13:03",
+  "source_directory": "F:\\Falcon_AI_Monitoring_Deployment",
+  "backup_directory": "F:\\Falcon_AI_Monitoring_Deployment\\backups\\Falcon_AI_Monitoring_Clean_Backup",
+  "files_copied": 121,
+  "directories_created": 21,
+  "total_size_mb": 426.59,
+  "portable_ready": true,
+  "notes": "Clean portable backup without generated detection images, videos, or logs. Includes all source code, batch launchers, AI models, Falcon Profile.xlsx, dashboard branding logos, and reference falcon profile photos."
+}

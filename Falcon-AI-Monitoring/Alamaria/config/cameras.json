@@ -1,0 +1,42 @@
+{
+  "rtsp_defaults": {
+    "username": "admin",
+    "password": "Majlis@12",
+    "port": 554,
+    "channel_path": "Streaming/Channels/1"
+  },
+  "cameras": {
+    "192.168.15.22": { "device_id": "D1", "room_name": "Parking_01" },
+    "192.168.15.25": { "device_id": "D2", "room_name": "Room_207" },
+    "192.168.15.20": { "device_id": "D3", "room_name": "Clinic_02" },
+    "192.168.15.34": { "device_id": "D4", "room_name": "Room_204" },
+    "192.168.15.13": { "device_id": "D5", "room_name": "Parking_02" },
+    "192.168.15.26": { "device_id": "D6", "room_name": "Nest_205" },
+    "192.168.15.19": { "device_id": "D7", "room_name": "Street_01" },
+    "192.168.15.4":  { "device_id": "D8", "room_name": "Room_208" },
+    "192.168.15.8":  { "device_id": "D9", "room_name": "Street_02" },
+    "192.168.15.29": { "device_id": "D10", "room_name": "Room_201" },
+    "192.168.15.17": { "device_id": "D11", "room_name": "Nest_210" },
+    "192.168.15.10": { "device_id": "D12", "room_name": "Nest_202" },
+    "192.168.15.5":  { "device_id": "D13", "room_name": "Room_205" },
+    "192.168.15.18": { "device_id": "D14", "room_name": "Nest_203" },
+    "192.168.15.33": { "device_id": "D15", "room_name": "Room_209" },
+    "192.168.15.2":  { "device_id": "D16", "room_name": "Nest_207" },
+    "192.168.15.21": { "device_id": "D17", "room_name": "Playing_Room_01" },
+    "192.168.15.32": { "device_id": "D18", "room_name": "Nest_204" },
+    "192.168.15.31": { "device_id": "D19", "room_name": "Room_202" },
+    "192.168.15.9":  { "device_id": "D20", "room_name": "Playing_Room_04" },
+    "192.168.15.14": { "device_id": "D21", "room_name": "Nest_209" },
+    "192.168.15.28": { "device_id": "D22", "room_name": "Lab_Room" },
+    "192.168.15.16": { "device_id": "D23", "room_name": "Room_203" },
+    "192.168.15.11": { "device_id": "D24", "room_name": "Parking_03" },
+    "192.168.15.7":  { "device_id": "D25", "room_name": "Playing_Room_03" },
+    "192.168.15.6":  { "device_id": "D26", "room_name": "Clinic_02" },
+    "192.168.15.24": { "device_id": "D27", "room_name": "Playing_Room_02" },
+    "192.168.15.23": { "device_id": "D28", "room_name": "Room_206" },
+    "192.168.15.12": { "device_id": "D29", "room_name": "Nest_201" },
+    "192.168.15.15": { "device_id": "D30", "room_name": "Nest_208" },
+    "192.168.15.27": { "device_id": "D31", "room_name": "Nest_206" },
+    "192.168.15.30": { "device_id": "D32", "room_name": "Room_210" }
+  }
+}

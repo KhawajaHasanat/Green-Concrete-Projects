@@ -1,0 +1,2097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Binjarra Falcon AI™ - Control Center</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      width: 100vw;
+      background-color: #d8dadc;
+      background-image: url('/static/branding/falcon_background.jpg');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow-x: hidden;
+      color: #2c2416;
+      user-select: none;
+    }
+
+    /* Soft overlay matching reference login screen */
+    body::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: radial-gradient(circle at 65% 40%, rgba(220, 222, 224, 0.45) 0%, rgba(200, 203, 207, 0.82) 100%);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Main Container */
+    .app-container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 14px 24px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 100vh;
+    }
+
+    /* Top Header Bar */
+    .header-bar {
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 18px;
+      padding: 8px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+    }
+
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-badge {
+      background: #ffffff;
+      padding: 4px 12px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(160, 120, 40, 0.15);
+      border: 1px solid rgba(200, 160, 60, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 44px;
+    }
+
+    .logo-badge img {
+      height: 34px;
+      object-fit: contain;
+    }
+
+    .header-title-block {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header-title {
+      font-size: 19px;
+      font-weight: 700;
+      color: #724e16;
+      letter-spacing: -0.3px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* KSA Badge - strictly KSA without Arabic words */
+    .ksa-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid rgba(0, 108, 53, 0.4);
+      padding: 2px 10px;
+      border-radius: 20px;
+      box-shadow: 0 2px 6px rgba(0, 108, 53, 0.12);
+      font-size: 12px;
+      font-weight: 700;
+      color: #006C35;
+      letter-spacing: 0.5px;
+    }
+
+    .ksa-flag {
+      width: 17px;
+      height: 12px;
+      border-radius: 2px;
+      display: block;
+    }
+
+    .header-subtext {
+      font-size: 11.5px;
+      color: #8b6d3b;
+      font-weight: 500;
+    }
+
+    /* Screen Navigation Switcher */
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      background: rgba(114, 78, 22, 0.08);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid rgba(114, 78, 22, 0.12);
+    }
+
+    .nav-tab {
+      padding: 7px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 9px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.2s ease;
+      color: #684818;
+      background: transparent;
+    }
+
+    .nav-tab:hover {
+      background: rgba(255, 255, 255, 0.6);
+      color: #4a300a;
+    }
+
+    .nav-tab.active {
+      background: linear-gradient(135deg, #caa146 0%, #a47622 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(164, 118, 34, 0.35);
+    }
+
+    /* ─── 5 Small Live Event Dashboard Metric Cards ─── */
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+
+    .metric-card {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .metric-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px rgba(160, 120, 40, 0.18);
+    }
+
+    .metric-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0;
+      width: 4px; height: 100%;
+      background: linear-gradient(180deg, #caa146 0%, #8c6218 100%);
+    }
+
+    .metric-icon-circle {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(164, 118, 34, 0.12);
+      border: 1px solid rgba(164, 118, 34, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .metric-data {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .metric-number-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .metric-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #53360b;
+      line-height: 1.1;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .metric-live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: #22c55e;
+      display: inline-block;
+      animation: pulse-green 1.8s infinite;
+    }
+
+    @keyframes pulse-green {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+      70% { transform: scale(1.1); box-shadow: 0 0 0 5px rgba(34, 197, 94, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+
+    .metric-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #7d6542;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+
+    /* ─── Golden Glassmorphic Container Cards ─── */
+    .golden-card {
+      background: linear-gradient(135deg, rgba(82, 54, 14, 0.88) 0%, rgba(46, 29, 6, 0.94) 100%);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 20px;
+      border: 1px solid rgba(255, 230, 160, 0.35);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 235, 180, 0.15);
+    }
+
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #ffe08a;
+      letter-spacing: -0.2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-subtitle {
+      font-size: 12px;
+      color: rgba(255, 235, 180, 0.75);
+      margin-top: 2px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(34, 197, 94, 0.18);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #4ade80;
+    }
+
+    .status-badge.idle {
+      background: rgba(234, 179, 8, 0.15);
+      border-color: rgba(234, 179, 8, 0.4);
+      color: #fde047;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      background-color: #22c55e;
+      border-radius: 50%;
+    }
+
+    .status-badge.idle .status-dot {
+      background-color: #eab308;
+    }
+
+    /* Buttons */
+    .btn-gold-primary {
+      background: linear-gradient(135deg, #dfa93e 0%, #b8861d 100%);
+      color: #241402;
+      border: 1px solid #ffd875;
+      padding: 11px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 15px rgba(200, 145, 30, 0.35);
+    }
+
+    .btn-gold-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(200, 145, 30, 0.5);
+      filter: brightness(1.08);
+    }
+
+    .btn-gold-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-dark-bronze {
+      background: rgba(30, 18, 5, 0.65);
+      color: #ffd875;
+      border: 1px solid rgba(255, 216, 117, 0.35);
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      border-radius: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-dark-bronze:hover {
+      background: rgba(45, 28, 8, 0.85);
+      border-color: rgba(255, 216, 117, 0.6);
+      color: #ffffff;
+    }
+
+    .btn-emergency-stop {
+      background: linear-gradient(135deg, rgba(160, 20, 20, 0.88) 0%, rgba(95, 10, 10, 0.98) 100%);
+      color: #ffffff;
+      border: 1px solid rgba(255, 95, 95, 0.6);
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      border-radius: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 14px rgba(180, 20, 20, 0.35);
+    }
+
+    .btn-emergency-stop:hover {
+      background: linear-gradient(135deg, rgba(200, 25, 25, 0.95) 0%, rgba(130, 12, 12, 1) 100%);
+      border-color: rgba(255, 140, 140, 0.85);
+      box-shadow: 0 6px 20px rgba(220, 30, 30, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .btn-emergency-stop:active {
+      transform: translateY(1px);
+      box-shadow: 0 2px 8px rgba(180, 20, 20, 0.4);
+    }
+
+    .btn-shortcut {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff4d9;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      flex: 1;
+      justify-content: center;
+    }
+
+    .btn-shortcut:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: #ffd875;
+      color: #ffe08a;
+      transform: translateY(-1px);
+    }
+
+    .input-field {
+      background: rgba(20, 12, 3, 0.7);
+      border: 1px solid rgba(255, 216, 117, 0.3);
+      border-radius: 10px;
+      padding: 9px 12px;
+      color: #ffffff;
+      font-size: 13px;
+      outline: none;
+      width: 100%;
+    }
+
+    .input-field:focus {
+      border-color: #dfa93e;
+      box-shadow: 0 0 0 2px rgba(223, 169, 62, 0.25);
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .form-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #ffd875;
+      letter-spacing: 0.2px;
+    }
+
+    /* Screen Views */
+    .view-screen {
+      display: none;
+    }
+
+    .view-screen.active {
+      display: grid;
+    }
+
+    /* Screen 1: Two-Box Control Center */
+    #screen-main {
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .action-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 12px;
+    }
+
+    .room-select-row {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .shortcuts-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    /* ─── Screen 1 Card 2: System Specifications & Quick Folders ─── */
+    .info-card-panel {
+      background: rgba(20, 14, 5, 0.75);
+      border: 1px solid rgba(255, 220, 140, 0.22);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .info-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffd875;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 6px;
+    }
+
+    .badge-pill-gold {
+      background: rgba(223, 169, 62, 0.2);
+      border: 1px solid #dfa93e;
+      color: #ffe08a;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    .info-specs-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
+    }
+
+    .spec-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .spec-label {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.6);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .spec-val {
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff4d9;
+    }
+
+    .terminal-hint-box {
+      background: rgba(0, 108, 53, 0.12);
+      border: 1px solid rgba(0, 168, 80, 0.35);
+      border-radius: 11px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: auto;
+    }
+
+    .terminal-hint-icon {
+      font-size: 20px;
+    }
+
+    .terminal-hint-content {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .terminal-hint-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #86efac;
+    }
+
+    .terminal-hint-desc {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.8);
+      line-height: 1.4;
+    }
+
+    /* ─── Screen 2: Setting Layout (Video File Detection + settings.py Modules) ─── */
+    #screen-settings {
+      grid-template-columns: 1fr 1.25fr;
+      gap: 18px;
+    }
+
+    .file-drop-area {
+      border: 2px dashed rgba(255, 255, 255, 0.4);
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      cursor: pointer;
+      margin-bottom: 10px;
+      transition: all 0.2s ease;
+    }
+
+    .file-drop-area:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: #ffd875;
+    }
+
+    .progress-bar-container {
+      background: rgba(0, 0, 0, 0.45);
+      border-radius: 10px;
+      height: 10px;
+      overflow: hidden;
+      margin-top: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #dfa93e 0%, #ffe08a 100%);
+      box-shadow: 0 0 10px rgba(255, 224, 138, 0.8);
+      transition: width 0.25s ease;
+    }
+
+    .checkbox-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.9);
+      cursor: pointer;
+    }
+
+    .checkbox-item input {
+      accent-color: #dfa93e;
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+    }
+
+    /* Live Video Footage Display Window */
+    .live-footage-card {
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(255, 216, 117, 0.35);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .footage-header {
+      background: rgba(30, 20, 6, 0.9);
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: #ffd875;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .footage-screen {
+      width: 100%;
+      height: 175px;
+      background: #0d0a06;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .footage-screen img, .footage-screen video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .footage-placeholder {
+      color: rgba(255, 255, 255, 0.4);
+      font-size: 12px;
+      text-align: center;
+      padding: 10px;
+    }
+
+    .output-path-badge {
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(85, 230, 131, 0.4);
+      border-radius: 8px;
+      padding: 7px 10px;
+      margin-top: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #86efac;
+      word-break: break-all;
+      display: none;
+    }
+
+    /* ─── Modular settings.py Configuration Sections ─── */
+    .settings-module-container {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 480px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .settings-module-card {
+      background: rgba(30, 20, 6, 0.42);
+      border: 1px solid rgba(255, 235, 180, 0.22);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .module-badge-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      padding-bottom: 5px;
+      margin-bottom: 2px;
+    }
+
+    .module-badge-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffd875;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .module-code-ref {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    /* Toggle Row */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+
+    .toggle-info {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .toggle-name {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #fff3d4;
+    }
+
+    .toggle-desc {
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    /* Golden Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 38px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider-toggle {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(50, 35, 12, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 20px;
+      transition: .22s ease;
+    }
+
+    .slider-toggle:before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 2px;
+      bottom: 2px;
+      background-color: #ffffff;
+      border-radius: 50%;
+      transition: .22s ease;
+    }
+
+    input:checked + .slider-toggle {
+      background: linear-gradient(135deg, #dfa93e 0%, #ffe08a 100%);
+      border-color: #ffd875;
+      box-shadow: 0 0 8px rgba(255, 224, 138, 0.5);
+    }
+
+    input:checked + .slider-toggle:before {
+      transform: translateX(18px);
+      background-color: #3b2304;
+    }
+
+    .behavior-pills-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-top: 2px;
+    }
+
+    .behavior-pill-toggle {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 7px;
+      padding: 5px 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-family: 'JetBrains Mono', monospace;
+      color: #fff4d9;
+    }
+
+    .timers-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 3px;
+    }
+
+    .timer-input-box {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-align: center;
+    }
+
+    .timer-label {
+      font-size: 9.5px;
+      font-family: 'JetBrains Mono', monospace;
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    .timer-value-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .timer-btn {
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #ffffff;
+      border-radius: 4px;
+      width: 18px;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .timer-num {
+      font-weight: 700;
+      color: #ffd875;
+      font-size: 13px;
+      min-width: 24px;
+    }
+
+    /* Professional Legal Copyright / Trademark Footer */
+    .professional-footer {
+      text-align: center;
+      font-size: 11px;
+      color: #573e16;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      margin-top: auto;
+      padding-top: 4px;
+    }
+
+    /* Notification Toast */
+    .toast-msg {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: rgba(20, 14, 5, 0.95);
+      border: 1px solid #dfa93e;
+      color: #ffe08a;
+      padding: 10px 18px;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 9999;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.3s ease;
+      pointer-events: none;
+    }
+
+    .toast-msg.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+
+    <!-- Top Navigation Header -->
+    <header class="header-bar">
+      <div class="brand-section">
+        <div class="logo-badge">
+          <img src="/static/branding/Binjarra-Falcon-Logo.png" alt="Binjarra Falcon Logo">
+        </div>
+        <div class="header-title-block">
+          <div class="header-title">
+            Falcon AI Control Center
+            <!-- KSA Country Flag & Title -->
+            <span class="ksa-pill">
+              <svg class="ksa-flag" viewBox="0 0 600 400">
+                <rect width="600" height="400" fill="#006C35"/>
+                <path d="M120 250 h360 v14 h-360 z" fill="#ffffff"/>
+                <path d="M140 235 l-30 22 l30 22 z" fill="#ffffff"/>
+                <circle cx="300" cy="180" r="45" fill="#ffffff" opacity="0.9"/>
+                <circle cx="300" cy="180" r="33" fill="#006C35"/>
+              </svg>
+              KSA
+            </span>
+          </div>
+          <span class="header-subtext">Enterprise Avian Monitoring & Telemetry Engine</span>
+        </div>
+      </div>
+
+      <!-- Navigation Screen Switcher: "Control Center" & "Setting" -->
+      <nav class="nav-tabs">
+        <button class="nav-tab active" id="tab-main" onclick="switchView('main')">
+          <span>🖥️</span> Control Center
+        </button>
+        <button class="nav-tab" id="tab-settings" onclick="switchView('settings')">
+          <span>⚙️</span> Setting
+        </button>
+      </nav>
+    </header>
+
+
+    <!-- ============================================================ -->
+    <!-- 5 SMALL DASHBOARD EVENT COUNTER BOXES (LIVE FALCON EVENTS)   -->
+    <!-- ============================================================ -->
+    <section class="metrics-row">
+
+      <!-- 1. Falcons Together -->
+      <div class="metric-card">
+        <div class="metric-icon-circle">🦅</div>
+        <div class="metric-data">
+          <div class="metric-number-row">
+            <span class="metric-value" id="val-together">--</span>
+            <span class="metric-live-dot" title="Live Event Counter"></span>
+          </div>
+          <span class="metric-label">Falcons Together</span>
+        </div>
+      </div>
+
+      <!-- 2. Eggs Detected -->
+      <div class="metric-card">
+        <div class="metric-icon-circle">🥚</div>
+        <div class="metric-data">
+          <div class="metric-number-row">
+            <span class="metric-value" id="val-eggs">--</span>
+            <span class="metric-live-dot" title="Live Event Counter"></span>
+          </div>
+          <span class="metric-label">Eggs in Nests</span>
+        </div>
+      </div>
+
+      <!-- 3. Mating Behavior -->
+      <div class="metric-card">
+        <div class="metric-icon-circle">💕</div>
+        <div class="metric-data">
+          <div class="metric-number-row">
+            <span class="metric-value" id="val-mating">--</span>
+            <span class="metric-live-dot" title="Live Event Counter"></span>
+          </div>
+          <span class="metric-label">Mating Cycles</span>
+        </div>
+      </div>
+
+      <!-- 4. Moving / Flying -->
+      <div class="metric-card">
+        <div class="metric-icon-circle">🪶</div>
+        <div class="metric-data">
+          <div class="metric-number-row">
+            <span class="metric-value" id="val-moving">--</span>
+            <span class="metric-live-dot" title="Live Event Counter"></span>
+          </div>
+          <span class="metric-label">Moving & Flying</span>
+        </div>
+      </div>
+
+      <!-- 5. Eating / Feeding -->
+      <div class="metric-card">
+        <div class="metric-icon-circle">🥩</div>
+        <div class="metric-data">
+          <div class="metric-number-row">
+            <span class="metric-value" id="val-eating">--</span>
+            <span class="metric-live-dot" title="Live Event Counter"></span>
+          </div>
+          <span class="metric-label">Eating Sessions</span>
+        </div>
+      </div>
+
+    </section>
+
+
+    <!-- ============================================================ -->
+    <!-- SCREEN 1: CONTROL CENTER (MAIN TWO CARDS)                    -->
+    <!-- ============================================================ -->
+    <main class="view-screen active" id="screen-main">
+
+      <!-- Box 1: Live Facility Monitoring -->
+      <section class="golden-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><span>📡</span> Live Facility Monitoring</h2>
+            <p class="card-subtitle">Master activation and room monitoring controls</p>
+          </div>
+          <div class="status-badge" id="system-status-badge">
+            <span class="status-dot"></span>
+            <span id="system-status-text">Status: Checking...</span>
+          </div>
+        </div>
+
+        <div class="action-stack">
+          <button class="btn-gold-primary" id="btn-start-all" onclick="startAllRooms()">
+            <span>▶</span> Start All Rooms (Block A: 01 – 40)
+          </button>
+          <button class="btn-emergency-stop" id="btn-stop-monitoring" onclick="emergencyStopMonitoring()">
+            <span>🚨</span> Emergency Stop Monitoring
+          </button>
+        </div>
+
+        <div class="form-group" style="margin-top: 4px;">
+          <label class="form-label">Single Room Targeted Monitoring</label>
+          <div class="room-select-row">
+            <select class="input-field" id="room-select">
+              <option value="01" selected>Room 01 (Main + Nest)</option>
+              <option value="02">Room 02 (Main + Nest)</option>
+              <option value="03">Room 03 (Main + Nest)</option>
+              <option value="04">Room 04 (Main + Nest)</option>
+              <option value="05">Room 05 (Main + Nest)</option>
+              <option value="06">Room 06 (Main + Nest)</option>
+              <option value="07">Room 07 (Main + Nest)</option>
+              <option value="08">Room 08 (Main + Nest)</option>
+              <option value="09">Room 09 (Main + Nest)</option>
+              <option value="10">Room 10 (Main + Nest)</option>
+              <option value="11">Room 11 (Main + Nest)</option>
+              <option value="12">Room 12 (Main + Nest)</option>
+              <option value="13">Room 13 (Main + Nest)</option>
+              <option value="14">Room 14 (Main + Nest)</option>
+              <option value="15">Room 15 (Main + Nest)</option>
+              <option value="16">Room 16 (Main + Nest)</option>
+              <option value="17">Room 17 (Main + Nest)</option>
+              <option value="18">Room 18 (Main + Nest)</option>
+              <option value="19">Room 19 (Main + Nest)</option>
+              <option value="20">Room 20 (Main + Nest)</option>
+              <option value="21">Room 21 (Main + Nest)</option>
+              <option value="22">Room 22 (Main + Nest)</option>
+              <option value="23">Room 23 (Main + Nest)</option>
+              <option value="24">Room 24 (Main + Nest)</option>
+              <option value="25">Room 25 (Main + Nest)</option>
+              <option value="26">Room 26 (Main + Nest)</option>
+              <option value="27">Room 27 (Main + Nest)</option>
+              <option value="28">Room 28 (Main + Nest)</option>
+              <option value="29">Room 29 (Main + Nest)</option>
+              <option value="30">Room 30 (Main + Nest)</option>
+              <option value="31">Room 31 (Main + Nest)</option>
+              <option value="32">Room 32 (Main + Nest)</option>
+              <option value="33">Room 33 (Main + Nest)</option>
+              <option value="34">Room 34 (Main + Nest)</option>
+              <option value="35">Room 35 (Main + Nest)</option>
+              <option value="36">Room 36 (Main + Nest)</option>
+              <option value="37">Room 37 (Main + Nest)</option>
+              <option value="38">Room 38 (Main + Nest)</option>
+              <option value="39">Room 39 (Main + Nest)</option>
+              <option value="40">Room 40 (Main + Nest)</option>
+              <option value="Catching_Room_Block_A">Catching Room Block A</option>
+              <option value="Hanger_PTZ_Block_A">Hanger PTZ Camera Block A</option>
+            </select>
+            <button class="btn-gold-primary" style="padding: 9px; font-size: 13px;" onclick="startSingleRoom()">
+              Start Room
+            </button>
+          </div>
+        </div>
+
+        <p class="card-subtitle" style="margin-top: auto; opacity: 0.9; font-size: 11.5px; line-height: 1.5;">
+          • Hardware: NVIDIA RTX GPU CUDA Acceleration (~12ms inference)<br>
+          • 82 Cameras Active across Block A (Rooms 01–40 + Facility Cameras)
+        </p>
+      </section>
+
+      <!-- Box 2: Quick Folders & System Specifications -->
+      <section class="golden-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><span>📁</span> Quick Folder Access & System Info</h2>
+            <p class="card-subtitle">1-Click folder navigation & AI hardware configuration</p>
+          </div>
+        </div>
+
+        <!-- 1-Click Folder Shortcuts -->
+        <div class="shortcuts-row">
+          <button class="btn-shortcut" onclick="openFolder('detections')">
+            <span>🖼️</span> Detections
+          </button>
+          <button class="btn-shortcut" onclick="openFolder('videos')">
+            <span>🎥</span> Video Clips
+          </button>
+          <button class="btn-shortcut" onclick="openFolder('reports')">
+            <span>📊</span> Reports
+          </button>
+          <button class="btn-shortcut" onclick="openFolder('logs')">
+            <span>📝</span> Logs
+          </button>
+        </div>
+
+        <!-- AI Engine & Hardware Status Card -->
+        <div class="info-card-panel">
+          <div class="info-card-header">
+            <span>⚡ AI Engine & System Specifications</span>
+            <span class="badge-pill-gold">Large Model Active</span>
+          </div>
+          <div class="info-specs-grid">
+            <div class="spec-item">
+              <span class="spec-label">YOLO Model</span>
+              <span class="spec-val">YOLO26 Large (yolo26l.pt - 51.3 MB)</span>
+            </div>
+            <div class="spec-item">
+              <span class="spec-label">Hardware Acceleration</span>
+              <span class="spec-val">NVIDIA RTX 5070 GPU (CUDA 13.1)</span>
+            </div>
+            <div class="spec-item">
+              <span class="spec-label">Facility Scope</span>
+              <span class="spec-val">Block A (40 Rooms, 82 Cameras)</span>
+            </div>
+            <div class="spec-item">
+              <span class="spec-label">Execution Engine</span>
+              <span class="spec-val">autoRoom01-40_simple.bat (Console)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Console Stream Notice -->
+        <div class="terminal-hint-box">
+          <div class="terminal-hint-icon">💻</div>
+          <div class="terminal-hint-content">
+            <div class="terminal-hint-title">High-Speed Native Console Execution</div>
+            <div class="terminal-hint-desc">
+              When monitoring starts, camera streams and real-time detection logs run directly in the dedicated command console for maximum responsiveness and zero UI lag.
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+
+    <!-- ============================================================ -->
+    <!-- SCREEN 2: SETTING SCREEN (WITH THE 3 RESPECTIVE MODULES)     -->
+    <!-- ============================================================ -->
+    <main class="view-screen" id="screen-settings">
+
+      <!-- Card 1: Video File Detection -->
+      <section class="golden-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><span>🎬</span> Video File Detection</h2>
+            <p class="card-subtitle">Run offline AI detection on pre-recorded video files</p>
+          </div>
+        </div>
+
+        <!-- Hidden Browser File Picker -->
+        <input type="file" id="video-file-picker" accept="video/mp4,video/avi,video/mov,video/mkv,.mp4,.avi,.mov,.mkv" style="display: none;" onchange="handleFilePickerSelect(this.files)">
+
+        <!-- Drag & Drop / File Selector -->
+        <div class="file-drop-area" id="file-drop-box" onclick="triggerFileSelect()">
+          <div style="font-size: 22px; margin-bottom: 2px;">📤</div>
+          <div style="font-weight: 600; font-size: 13.5px;" id="drop-box-title">Click to Browse or Drag & Drop Video File</div>
+          <div style="font-size: 11px; color: rgba(255,255,255,0.75); margin-top: 3px;" id="selected-file-label">
+            No file chosen (Click to browse or drop an .mp4 / .avi / .mov)
+          </div>
+        </div>
+
+        <!-- Manual Path Input fallback -->
+        <div class="form-group">
+          <label class="form-label">Or Paste Video File Name / Full Path:</label>
+          <div style="display: flex; gap: 6px;">
+            <input type="text" class="input-field" id="video-path-input" placeholder="e.g. Mating2026.mp4 or C:\Project\Falcon_Backend_Backup\Falcon_Backend_Backup\test_output\A\Mating2026.mp4" oninput="handleManualPathInput(this.value)">
+            <button class="btn-dark-bronze" style="padding: 7px 12px; font-size: 12px;" onclick="triggerFileSelect()">Browse</button>
+          </div>
+        </div>
+
+        <!-- Save Path Location -->
+        <div class="form-group">
+          <label class="form-label">Save Path Location (Destination Folder):</label>
+          <div style="display: flex; gap: 6px;">
+            <input type="text" class="input-field" id="video-save-dir-input" placeholder="Loading default output directory...">
+            <button class="btn-dark-bronze" style="padding: 7px 12px; font-size: 12px; white-space: nowrap;" onclick="openCurrentSaveDir()">📂 Open Folder</button>
+          </div>
+        </div>
+
+        <!-- Room Association -->
+        <div class="form-group">
+          <label class="form-label">Associate Biological Profile to Room:</label>
+          <select class="input-field" id="video-room-select">
+            <option value="201">Room 201 (Pair ZG 14.0 20 0390 / ZG 14.0 19 0419)</option>
+            <option value="202">Room 202 (Pair 12415 / 13508)</option>
+            <option value="203">Room 203 (Pair 12409)</option>
+            <option value="204">Room 204 (Pair 12411 / 1814)</option>
+            <option value="205" selected>Room 205 (Pair 13441 UAEG / 12416 UAEG)</option>
+            <option value="206">Room 206 (Pair 13466 / 12385)</option>
+            <option value="207">Room 207 (Pair 12402 / 12398)</option>
+            <option value="208">Room 208 (Pair 12382 UAEG / 12417 UAEG)</option>
+            <option value="209">Room 209 (Pair RX08 / 5731)</option>
+            <option value="210">Room 210 (Pair RUPF23 / RUPF76)</option>
+          </select>
+        </div>
+
+        <!-- Active Behaviors to Detect -->
+        <label class="form-label">Active Behaviors to Detect:</label>
+        <div class="checkbox-group">
+          <label class="checkbox-item"><input type="checkbox" id="chk-eggs"> 🥚 Egg Incubation (AI Model)</label>
+          <label class="checkbox-item"><input type="checkbox" id="chk-mating" checked> ❤️ Mating & Courtship (AI Model)</label>
+          <label class="checkbox-item"><input type="checkbox" id="chk-eating" checked> 🍗 Feeding & Eating (AI Model)</label>
+          <label class="checkbox-item"><input type="checkbox" id="chk-together"> 🦅 Falcons Together (Tracking)</label>
+          <label class="checkbox-item"><input type="checkbox" id="chk-moving"> 🪶 Moving & Flight (Tracking)</label>
+        </div>
+
+        <!-- Action Button & Progress Bar -->
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn-gold-primary" style="flex: 1; min-width: 170px;" id="btn-run-video" onclick="startVideoAnalysis(false)">
+            <span>⚡</span> Run Video Detection
+          </button>
+          <button class="btn-gold-primary" style="flex: 1; min-width: 190px; background: linear-gradient(135deg, #b88628, #dfa93e); box-shadow: 0 4px 14px rgba(223,169,62,0.3);" id="btn-run-images" onclick="startVideoAnalysis(true)">
+            <span>📸</span> Extract Detection Images
+          </button>
+          <button class="btn-dark-bronze" id="btn-stop-video" style="display: none;" onclick="stopVideoAnalysis()">
+            <span>⏹</span> Cancel
+          </button>
+        </div>
+        <div style="font-size: 11px; color: #a1a1aa; margin-top: 4px; display: flex; align-items: center; gap: 4px;">
+          <span>ℹ️</span> <code>⚡ Run Video Detection</code> creates dashboard video. <code>📸 Extract Detection Images</code> also saves every detected frame in both With Dashboard (1920x928) and Pure (1280x720) formats.
+        </div>
+
+        <div style="margin-top: 8px;" id="progress-wrapper">
+          <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 600;">
+            <span id="progress-status-msg">Ready to analyze</span>
+            <span id="progress-text">0% Complete</span>
+          </div>
+          <div class="progress-bar-container">
+            <div class="progress-bar-fill" id="progress-bar"></div>
+          </div>
+        </div>
+
+        <!-- Live Detection Counts -->
+        <div id="detection-counts-badges" style="display: none; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+          <span style="background: rgba(223,169,62,0.15); border: 1px solid rgba(223,169,62,0.4); color: #ffd875; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600;" id="badge-together">🦅 Falcons: 0</span>
+          <span style="background: rgba(223,169,62,0.15); border: 1px solid rgba(223,169,62,0.4); color: #ffd875; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600;" id="badge-mating">❤️ Mating: 0</span>
+          <span style="background: rgba(223,169,62,0.15); border: 1px solid rgba(223,169,62,0.4); color: #ffd875; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600;" id="badge-eggs">🥚 Eggs: 0</span>
+          <span style="background: rgba(223,169,62,0.15); border: 1px solid rgba(223,169,62,0.4); color: #ffd875; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600;" id="badge-eating">🍗 Eating: 0</span>
+        </div>
+
+        <!-- Live Footage Display Container -->
+        <div class="live-footage-card">
+          <div class="footage-header">
+            <span>📺 Live Footage Preview (Detection in Progress)</span>
+            <span id="footage-fps-label" style="font-family: 'JetBrains Mono'; color: #4ade80;">READY</span>
+          </div>
+          <div class="footage-screen">
+            <div class="footage-placeholder" id="footage-placeholder">
+              Live processed video footage with AI detection bounding boxes will stream here during analysis.
+            </div>
+            <img id="live-footage-img" src="" alt="Live Detection Footage" style="display: none;">
+            <video id="finished-video-player" controls style="display: none;"></video>
+          </div>
+        </div>
+
+        <!-- Output Result File Path -->
+        <div class="output-path-badge" id="output-path-box">
+          <div style="font-weight: 700; color: #ffd875; margin-bottom: 2px;">Detection Video Saved to:</div>
+          <div id="output-video-path-text" style="color: #ffffff; margin-bottom: 6px; word-break: break-all;"></div>
+          <div id="output-images-stats" style="margin-bottom: 8px; font-size: 12px; color: #4ade80; display: none;"></div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn-shortcut" style="padding: 4px 8px; font-size: 11px;" onclick="copyOutputPath()">📋 Copy Path</button>
+            <button class="btn-shortcut" style="padding: 4px 8px; font-size: 11px;" onclick="openFolder('videos')">📂 Open Video Folder</button>
+            <button class="btn-shortcut" id="btn-open-dash-folder" style="padding: 4px 8px; font-size: 11px; display: none;" onclick="openImagesFolder('dashboard')">📂 Open Dashboard Images</button>
+            <button class="btn-shortcut" id="btn-open-pure-folder" style="padding: 4px 8px; font-size: 11px; display: none;" onclick="openImagesFolder('pure')">📂 Open Pure Images</button>
+            <a class="btn-shortcut" id="btn-download-video" style="padding: 4px 8px; font-size: 11px; text-decoration: none; color: #ffd875; display: inline-flex; align-items: center; gap: 4px;" href="/api/video/download" download><span>📥</span> Download Annotated Video</a>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- Card 2: Configuration Modules from config/settings.py -->
+      <section class="golden-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><span>⚙️</span> System & Recording Configuration</h2>
+            <p class="card-subtitle">Interactive controls mapped directly to <code>config/settings.py</code></p>
+          </div>
+        </div>
+
+        <div class="settings-module-container">
+
+          <!-- MODULE 1: Live Video Viewing & Display Controls -->
+          <div class="settings-module-card">
+            <div class="module-badge-header">
+              <span class="module-badge-title"><span>📺</span> 1. Live Video Viewing Controls</span>
+              <span class="module-code-ref">config/settings.py:27</span>
+            </div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <span class="toggle-name">LIVE_VIDEO_ENABLED</span>
+                <span class="toggle-desc">Display OpenCV interactive window with boxes (False = headless)</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="set-LIVE_VIDEO_ENABLED">
+                <span class="slider-toggle"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- MODULE 2: Video Recording Controls -->
+          <div class="settings-module-card">
+            <div class="module-badge-header">
+              <span class="module-badge-title"><span>📹</span> 2. Video Recording Controls</span>
+              <span class="module-code-ref">config/settings.py:34</span>
+            </div>
+
+            <!-- Master Switch -->
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <span class="toggle-name">VIDEO_RECORDING_ENABLED</span>
+                <span class="toggle-desc">Master switch for all video file creation</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="set-VIDEO_RECORDING_ENABLED" checked>
+                <span class="slider-toggle"></span>
+              </label>
+            </div>
+
+            <!-- Recording Modes -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 2px;">
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <span class="toggle-name" style="font-size: 11px;">EVENT_BASED</span>
+                  <span class="toggle-desc">Record on AI events</span>
+                </div>
+                <label class="switch"><input type="checkbox" id="set-EVENT_BASED_RECORDING" checked><span class="slider-toggle"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <span class="toggle-name" style="font-size: 11px;">CONTINUOUS</span>
+                  <span class="toggle-desc">Continuous 24/7 video</span>
+                </div>
+                <label class="switch"><input type="checkbox" id="set-CONTINUOUS_RECORDING"><span class="slider-toggle"></span></label>
+              </div>
+            </div>
+
+            <!-- Granular Event Recording Toggles -->
+            <div style="font-size: 11px; font-weight: 600; color: #ffd875; margin-top: 2px;">
+              Granular Event Recording Toggles (Enable/Disable per behavior):
+            </div>
+            <div class="behavior-pills-grid">
+              <div class="behavior-pill-toggle">
+                <span>TOGETHER</span>
+                <label class="switch" style="width: 32px; height: 18px;"><input type="checkbox" id="set-RECORD_TOGETHER" checked><span class="slider-toggle" style="border-radius:18px;"></span></label>
+              </div>
+              <div class="behavior-pill-toggle">
+                <span>EGGS</span>
+                <label class="switch" style="width: 32px; height: 18px;"><input type="checkbox" id="set-RECORD_EGGS"><span class="slider-toggle" style="border-radius:18px;"></span></label>
+              </div>
+              <div class="behavior-pill-toggle">
+                <span>MATING</span>
+                <label class="switch" style="width: 32px; height: 18px;"><input type="checkbox" id="set-RECORD_MATING" checked><span class="slider-toggle" style="border-radius:18px;"></span></label>
+              </div>
+              <div class="behavior-pill-toggle">
+                <span>EATING</span>
+                <label class="switch" style="width: 32px; height: 18px;"><input type="checkbox" id="set-RECORD_EATING" checked><span class="slider-toggle" style="border-radius:18px;"></span></label>
+              </div>
+              <div class="behavior-pill-toggle">
+                <span>MOVING</span>
+                <label class="switch" style="width: 32px; height: 18px;"><input type="checkbox" id="set-RECORD_MOVING" checked><span class="slider-toggle" style="border-radius:18px;"></span></label>
+              </div>
+              <div class="behavior-pill-toggle" style="opacity: 0.75;">
+                <span>STATUS</span>
+                <span style="color:#55e683; font-weight:700;">OK ✓</span>
+              </div>
+            </div>
+
+            <!-- Event Buffer Timers -->
+            <div style="font-size: 11px; font-weight: 600; color: #ffd875; margin-top: 2px;">
+              Event-Based Buffer Timers:
+            </div>
+            <div class="timers-row">
+              <div class="timer-input-box">
+                <span class="timer-label">PRE_EVENT</span>
+                <div class="timer-value-row">
+                  <div class="timer-btn" onclick="adjustTimer('PRE_EVENT_SECONDS', -1)">-</div>
+                  <span class="timer-num" id="val-PRE_EVENT_SECONDS">5s</span>
+                  <div class="timer-btn" onclick="adjustTimer('PRE_EVENT_SECONDS', 1)">+</div>
+                </div>
+              </div>
+              <div class="timer-input-box">
+                <span class="timer-label">POST_EVENT</span>
+                <div class="timer-value-row">
+                  <div class="timer-btn" onclick="adjustTimer('POST_EVENT_SECONDS', -1)">-</div>
+                  <span class="timer-num" id="val-POST_EVENT_SECONDS">10s</span>
+                  <div class="timer-btn" onclick="adjustTimer('POST_EVENT_SECONDS', 1)">+</div>
+                </div>
+              </div>
+              <div class="timer-input-box">
+                <span class="timer-label">DEBOUNCE</span>
+                <div class="timer-value-row">
+                  <div class="timer-btn" onclick="adjustTimer('EVENT_DEBOUNCE_SECONDS', -1)">-</div>
+                  <span class="timer-num" id="val-EVENT_DEBOUNCE_SECONDS">15s</span>
+                  <div class="timer-btn" onclick="adjustTimer('EVENT_DEBOUNCE_SECONDS', 1)">+</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Video Output Customization -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px;">
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <span class="toggle-name" style="font-size: 11px;">SAVE_ANNOTATIONS</span>
+                  <span class="toggle-desc">Burn AI boxes to video</span>
+                </div>
+                <label class="switch"><input type="checkbox" id="set-SAVE_DETECTION_ANNOTATIONS" checked><span class="slider-toggle"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <span class="toggle-name" style="font-size: 11px;">SAVE_RAW_VIDEO</span>
+                  <span class="toggle-desc">Save clean camera feed</span>
+                </div>
+                <label class="switch"><input type="checkbox" id="set-SAVE_RAW_VIDEO"><span class="slider-toggle"></span></label>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODULE 3: Detection Images (Independent of Dashboard) -->
+          <div class="settings-module-card">
+            <div class="module-badge-header">
+              <span class="module-badge-title"><span>📸</span> 3. Detection Images Controls</span>
+              <span class="module-code-ref">config/settings.py:63</span>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <span class="toggle-name" style="font-size: 11px;">DETECTION_IMAGES</span>
+                  <span class="toggle-desc">Master image switch</span>
+                </div>
+                <label class="switch"><input type="checkbox" id="set-DETECTION_IMAGES_ENABLED" checked><span class="slider-toggle"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <span class="toggle-name" style="font-size: 11px;">SAVE_IMAGES</span>
+                  <span class="toggle-desc">Save static JPEG evidence</span>
+                </div>
+                <label class="switch"><input type="checkbox" id="set-SAVE_DETECTION_IMAGES" checked><span class="slider-toggle"></span></label>
+              </div>
+            </div>
+            <div class="toggle-row" style="margin-top: 4px;">
+              <div class="toggle-info">
+                <span class="toggle-name" style="font-size: 11.5px;">EXTERNAL_IMAGE_ACCESS</span>
+                <span class="toggle-desc">Allow external API access to detection evidence</span>
+              </div>
+              <label class="switch"><input type="checkbox" id="set-EXTERNAL_IMAGE_ACCESS" checked><span class="slider-toggle"></span></label>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Action Buttons -->
+        <div style="display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap;">
+          <button class="btn-dark-bronze" style="flex: 1; min-width: 170px;" onclick="switchView('main')">
+            ← Return to Control Center
+          </button>
+          <button class="btn-dark-bronze" style="flex: 1.3; min-width: 220px; border: 1px solid rgba(212,175,55,0.45); color: #ffd875;" onclick="restoreDefaultSettings()">
+            ↺ Restore Default Settings (Images Only)
+          </button>
+          <button class="btn-gold-primary" style="flex: 1.2; min-width: 160px; padding: 10px;" onclick="saveSettings()">
+            💾 Save Settings
+          </button>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- Professional Copyright & Trademark Footer -->
+    <footer class="professional-footer">
+      © 2026 Binjarra Falcon AI™. All Rights Reserved. &nbsp;|&nbsp; Enterprise Avian Telemetry System
+    </footer>
+
+  </div>
+
+  <div class="toast-msg" id="toast">Settings Saved</div>
+
+  <script>
+    // ── Global State ──────────────────────────────────────────────────────────
+    let timers = {
+      PRE_EVENT_SECONDS: 5,
+      POST_EVENT_SECONDS: 10,
+      EVENT_DEBOUNCE_SECONDS: 15
+    };
+    let videoPollInterval = null;
+    let metricsPollInterval = null;
+
+    // ── View Switching ────────────────────────────────────────────────────────
+    function switchView(viewName) {
+      document.getElementById('screen-main').classList.remove('active');
+      document.getElementById('screen-settings').classList.remove('active');
+      document.getElementById('tab-main').classList.remove('active');
+      document.getElementById('tab-settings').classList.remove('active');
+
+      if (viewName === 'main') {
+        document.getElementById('screen-main').classList.add('active');
+        document.getElementById('tab-main').classList.add('active');
+      } else {
+        document.getElementById('screen-settings').classList.add('active');
+        document.getElementById('tab-settings').classList.add('active');
+        loadSettings();
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.innerText = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    // ── Telemetry & Metrics Polling ───────────────────────────────────────────
+    async function updateStatusAndMetrics() {
+      try {
+        const res = await fetch('/api/status');
+        if (!res.ok) return;
+        const data = await res.json();
+
+        // 1. Update Metrics counters
+        if (data.counts) {
+          document.getElementById('val-together').innerText = data.counts.together ?? 0;
+          document.getElementById('val-eggs').innerText = data.counts.eggs ?? 0;
+          document.getElementById('val-mating').innerText = data.counts.mating ?? 0;
+          document.getElementById('val-moving').innerText = data.counts.moving ?? 0;
+          document.getElementById('val-eating').innerText = data.counts.eating ?? 0;
+        }
+
+        // 2. Update System Badge
+        const badge = document.getElementById('system-status-badge');
+        const badgeText = document.getElementById('system-status-text');
+        if (data.is_monitoring) {
+          badge.className = 'status-badge';
+          badgeText.innerText = `Active (${data.alive_cameras}/${data.total_cameras} Cams)`;
+        } else {
+          badge.className = 'status-badge idle';
+          badgeText.innerText = 'Status: Idle / Ready';
+        }
+      } catch (e) {
+        console.error("Metrics poll failed", e);
+      }
+    }
+
+    // ── Facility Monitoring Controls ──────────────────────────────────────────
+    async function startAllRooms() {
+      const badge = document.getElementById('system-status-text');
+      if (badge) badge.innerText = "Status: Launching High-Speed Console...";
+      showToast("⚡ Launching autoRoom01-40_simple.bat in dedicated console...");
+      try {
+        await fetch('/api/monitoring/start_all', { method: 'POST' });
+        setTimeout(updateStatusAndMetrics, 800);
+      } catch (e) {
+        showToast("Error starting monitoring");
+      }
+    }
+
+    async function emergencyStopMonitoring() {
+      const badge = document.getElementById('system-status-text');
+      if (badge) badge.innerText = "Status: 🚨 Emergency Stop Triggered";
+      showToast("🚨 Emergency Kill-Switch Activated: Closed console & halted monitoring!");
+      try {
+        await fetch('/api/monitoring/stop', { method: 'POST' });
+        setTimeout(updateStatusAndMetrics, 500);
+      } catch (e) {
+        showToast("Error stopping monitoring");
+      }
+    }
+    const stopMonitoring = emergencyStopMonitoring;
+
+    async function startSingleRoom() {
+      const room = parseInt(document.getElementById('room-select').value);
+      const badge = document.getElementById('system-status-text');
+      if (badge) badge.innerText = `Status: Launching Room ${room}...`;
+      showToast(`⚡ Launching Room ${room} in dedicated console...`);
+      try {
+        await fetch('/api/monitoring/start_room', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ room: room })
+        });
+        setTimeout(updateStatusAndMetrics, 800);
+      } catch (e) {
+        showToast("Error starting room");
+      }
+    }
+
+    // ── Quick Folder Shortcuts ────────────────────────────────────────────────
+    async function openFolder(folderType) {
+      try {
+        await fetch('/api/open_folder', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ folder: folderType })
+        });
+        showToast(`Opening ${folderType} folder in Explorer`);
+      } catch (e) {
+        showToast("Could not open folder");
+      }
+    }
+
+    // ── Native Browser File Picker & Upload / Drag & Drop ─────────────────────
+    function triggerFileSelect() {
+      const picker = document.getElementById('video-file-picker');
+      if (picker) {
+        picker.click();
+      }
+    }
+
+    function handleFilePickerSelect(files) {
+      if (!files || !files.length) return;
+      const file = files[0];
+
+      // If local absolute path is directly available (Electron / local wrapper)
+      if (file.path) {
+        setVideoFile(file.path);
+        showToast(`Selected: ${file.name}`);
+        return;
+      }
+
+      // In standard browsers, automatically upload the video file to the server!
+      uploadVideoFile(file);
+    }
+
+    function uploadVideoFile(file) {
+      const label = document.getElementById('selected-file-label');
+      label.innerText = `⏳ Uploading ${file.name} (0%)...`;
+      label.style.color = '#ffd875';
+
+      const formData = new FormData();
+      formData.append('video', file);
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/video/upload', true);
+
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          const pct = Math.round((e.loaded / e.total) * 100);
+          label.innerText = `⏳ Uploading ${file.name} (${pct}%)...`;
+        }
+      };
+
+      xhr.onload = () => {
+        if (xhr.status === 200) {
+          try {
+            const res = JSON.parse(xhr.responseText);
+            if (res.success && res.file_path) {
+              setVideoFile(res.file_path);
+              label.innerText = `✅ Uploaded: ${res.filename} (${res.size_mb} MB) - Ready!`;
+              label.style.color = '#4ade80';
+              showToast(`Video uploaded successfully (${res.size_mb} MB)!`);
+            } else {
+              label.innerText = `❌ Upload failed: ${res.message || 'Unknown error'}`;
+              label.style.color = '#ef4444';
+              showToast(res.message || "Upload failed");
+            }
+          } catch (err) {
+            label.innerText = `❌ Error parsing server upload response`;
+            label.style.color = '#ef4444';
+          }
+        } else {
+          label.innerText = `❌ Upload failed (HTTP ${xhr.status})`;
+          label.style.color = '#ef4444';
+          showToast("Video upload failed");
+        }
+      };
+
+      xhr.onerror = () => {
+        label.innerText = `❌ Network error uploading video file`;
+        label.style.color = '#ef4444';
+        showToast("Network error uploading video");
+      };
+
+      xhr.send(formData);
+    }
+
+    function handleManualPathInput(val) {
+      const trimmed = (val || '').trim();
+      if (!trimmed) {
+        document.getElementById('selected-file-label').innerText = 'No file chosen (Click to browse or drop an .mp4 / .avi / .mov)';
+        document.getElementById('selected-file-label').style.color = 'rgba(255,255,255,0.75)';
+        return;
+      }
+      const fname = trimmed.split('\\').pop().split('/').pop();
+      document.getElementById('selected-file-label').innerText = `Selected: ${fname}`;
+      document.getElementById('selected-file-label').style.color = '#ffd875';
+    }
+
+    function setVideoFile(path) {
+      document.getElementById('video-path-input').value = path;
+      const filename = path.split('\\').pop().split('/').pop();
+      document.getElementById('selected-file-label').innerText = `Selected: ${filename}`;
+      document.getElementById('selected-file-label').style.color = '#ffd875';
+    }
+
+    // Drag and Drop handling
+    const dropBox = document.getElementById('file-drop-box');
+    dropBox.addEventListener('dragover', (e) => { e.preventDefault(); dropBox.style.borderColor = '#dfa93e'; });
+    dropBox.addEventListener('dragleave', (e) => { e.preventDefault(); dropBox.style.borderColor = 'rgba(255,255,255,0.4)'; });
+    dropBox.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropBox.style.borderColor = 'rgba(255,255,255,0.4)';
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        handleFilePickerSelect(e.dataTransfer.files);
+      }
+    });
+
+    async function openCurrentSaveDir() {
+      const customDir = (document.getElementById('video-save-dir-input').value || '').trim();
+      try {
+        await fetch('/api/open_folder', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ folder: customDir ? customDir : 'videos' })
+        });
+        showToast("Opening Save Path in Explorer...");
+      } catch (e) {
+        showToast("Could not open destination folder");
+      }
+    }
+
+    // ── Video File Detection & Live Footage Preview ───────────────────────────
+    async function startVideoAnalysis(extractImages = false) {
+      const videoPath = document.getElementById('video-path-input').value.trim();
+      if (!videoPath) {
+        showToast("Please choose or paste a video file first!");
+        return;
+      }
+
+      const saveDir = (document.getElementById('video-save-dir-input').value || '').trim();
+      const roomNum = document.getElementById('video-room-select').value;
+      const behaviors = {
+        together: document.getElementById('chk-together').checked,
+        eggs: document.getElementById('chk-eggs').checked,
+        mating: document.getElementById('chk-mating').checked,
+        eating: document.getElementById('chk-eating').checked,
+        moving: document.getElementById('chk-moving').checked
+      };
+
+      document.getElementById('btn-run-video').style.display = 'none';
+      const btnImages = document.getElementById('btn-run-images');
+      if (btnImages) btnImages.style.display = 'none';
+      document.getElementById('btn-stop-video').style.display = 'inline-flex';
+      document.getElementById('footage-placeholder').style.display = 'none';
+      document.getElementById('finished-video-player').style.display = 'none';
+      document.getElementById('output-path-box').style.display = 'none';
+
+      const liveImg = document.getElementById('live-footage-img');
+      liveImg.style.display = 'block';
+
+      try {
+        const res = await fetch('/api/video/analyze', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            video_path: videoPath,
+            output_dir: saveDir,
+            room_number: roomNum,
+            behaviors: behaviors,
+            extract_images: extractImages,
+            render_dashboard: true
+          })
+        });
+        const resp = await res.json();
+        if (!resp.success) {
+          showToast(resp.message || "Failed to start analysis");
+          resetVideoUI();
+          return;
+        }
+
+        if (resp.resolved_path) {
+          setVideoFile(resp.resolved_path);
+        }
+
+        showToast(extractImages ? "Video detection & image extraction started!" : "Video detection started!");
+        if (videoPollInterval) clearInterval(videoPollInterval);
+        videoPollInterval = setInterval(pollVideoStatus, 500);
+      } catch (e) {
+        showToast("Error contacting server");
+        resetVideoUI();
+      }
+    }
+
+    async function stopVideoAnalysis() {
+      try {
+        await fetch('/api/video/stop', { method: 'POST' });
+        showToast("Stopping analysis...");
+      } catch (e) {}
+    }
+
+    async function pollVideoStatus() {
+      try {
+        const res = await fetch('/api/video/status');
+        const status = await res.json();
+
+        // Populate default output save directory if input is empty
+        if (status.default_output_dir) {
+          const saveInput = document.getElementById('video-save-dir-input');
+          if (saveInput && !saveInput.value) {
+            saveInput.value = status.default_output_dir;
+          }
+        }
+
+        // Store last image directories in global window object
+        window.lastDashboardImagesDir = status.dashboard_images_dir || null;
+        window.lastPureImagesDir = status.pure_images_dir || null;
+
+        // Update progress bar
+        const pct = status.progress_pct || 0;
+        document.getElementById('progress-bar').style.width = pct + '%';
+        const imgSuffix = (status.extracted_images_count && status.extracted_images_count > 0) ? ` | 📸 ${status.extracted_images_count} imgs` : '';
+        document.getElementById('progress-text').innerText = `${pct}% Complete${imgSuffix}`;
+        document.getElementById('progress-status-msg').innerText = status.status_message || 'Processing...';
+
+        // Update live detection count badges
+        const counts = status.detection_counts || {};
+        const badgesContainer = document.getElementById('detection-counts-badges');
+        if (badgesContainer) {
+          badgesContainer.style.display = 'flex';
+          document.getElementById('badge-together').innerText = `🦅 Falcons: ${counts.Together || 0}`;
+          document.getElementById('badge-mating').innerText = `❤️ Mating: ${counts.Mating || 0}`;
+          document.getElementById('badge-eggs').innerText = `🥚 Eggs: ${counts.Eggs || 0}`;
+          document.getElementById('badge-eating').innerText = `🍗 Eating: ${counts.Eating || 0}`;
+        }
+
+        // Update live footage preview image if running
+        if (status.is_running) {
+          const liveImg = document.getElementById('live-footage-img');
+          liveImg.src = `/api/video/live_frame?t=${Date.now()}`;
+          document.getElementById('footage-fps-label').innerText = `FRAME ${status.current_frame || 0}/${status.total_frames || '?'}`;
+        } else {
+          // Finished or Idle
+          clearInterval(videoPollInterval);
+          videoPollInterval = null;
+          resetVideoUI();
+
+          if (status.output_video_path) {
+            showToast("Video Detection Complete!");
+            document.getElementById('live-footage-img').style.display = 'none';
+            document.getElementById('output-path-box').style.display = 'block';
+            document.getElementById('output-video-path-text').innerText = status.output_video_path;
+
+            // Extracted images display and action buttons
+            const statsEl = document.getElementById('output-images-stats');
+            const btnDash = document.getElementById('btn-open-dash-folder');
+            const btnPure = document.getElementById('btn-open-pure-folder');
+
+            if (status.extracted_images_count && status.extracted_images_count > 0 && statsEl) {
+              statsEl.style.display = 'block';
+              statsEl.innerHTML = `📸 <b>${status.extracted_images_count} Detection Images Saved:</b><br>` +
+                `• With Dashboard: <code>${status.dashboard_images_dir || ''}</code><br>` +
+                `• Without Dashboard: <code>${status.pure_images_dir || ''}</code>`;
+              if (btnDash) btnDash.style.display = 'inline-flex';
+              if (btnPure) btnPure.style.display = 'inline-flex';
+            } else {
+              if (statsEl) statsEl.style.display = 'none';
+              if (btnDash) btnDash.style.display = 'none';
+              if (btnPure) btnPure.style.display = 'none';
+            }
+
+            // Load and display in video player
+            const player = document.getElementById('finished-video-player');
+            player.src = `/api/video/stream_output?t=${Date.now()}`;
+            player.style.display = 'block';
+            document.getElementById('footage-fps-label').innerText = 'COMPLETED';
+          } else if (status.error_message) {
+            showToast("Analysis Error: " + status.error_message);
+            document.getElementById('footage-placeholder').style.display = 'block';
+            document.getElementById('footage-placeholder').innerText = "Analysis failed: " + status.error_message;
+          }
+        }
+      } catch (e) {
+        console.error("Video poll error", e);
+      }
+    }
+
+    function resetVideoUI() {
+      document.getElementById('btn-run-video').style.display = 'inline-flex';
+      const btnImages = document.getElementById('btn-run-images');
+      if (btnImages) btnImages.style.display = 'inline-flex';
+      document.getElementById('btn-stop-video').style.display = 'none';
+    }
+
+    function openImagesFolder(type) {
+      const folder = type === 'dashboard' ? window.lastDashboardImagesDir : window.lastPureImagesDir;
+      if (folder) {
+        openFolder(folder);
+      } else {
+        showToast("Images directory not available yet");
+      }
+    }
+
+    function copyOutputPath() {
+      const text = document.getElementById('output-video-path-text').innerText;
+      navigator.clipboard.writeText(text);
+      showToast("Path copied to clipboard!");
+    }
+
+    // ── Modular Settings Management ──────────────────────────────────────────
+    function applySettingsToUI(data) {
+      if (!data) return;
+      // Boolean switches
+      Object.keys(data).forEach(key => {
+        const el = document.getElementById(`set-${key}`);
+        if (el && typeof data[key] === 'boolean') {
+          el.checked = data[key];
+        }
+      });
+
+      // Timers
+      if (data.PRE_EVENT_SECONDS !== undefined) timers.PRE_EVENT_SECONDS = data.PRE_EVENT_SECONDS;
+      if (data.POST_EVENT_SECONDS !== undefined) timers.POST_EVENT_SECONDS = data.POST_EVENT_SECONDS;
+      if (data.EVENT_DEBOUNCE_SECONDS !== undefined) timers.EVENT_DEBOUNCE_SECONDS = data.EVENT_DEBOUNCE_SECONDS;
+      renderTimers();
+    }
+
+    async function loadSettings() {
+      try {
+        const res = await fetch('/api/settings');
+        if (res.ok) {
+          const data = await res.json();
+          applySettingsToUI(data);
+        }
+        // Pre-fill default video save destination if empty
+        const vRes = await fetch('/api/video/status');
+        if (vRes.ok) {
+          const vData = await vRes.json();
+          const saveInput = document.getElementById('video-save-dir-input');
+          if (saveInput && !saveInput.value && vData.default_output_dir) {
+            saveInput.value = vData.default_output_dir;
+          }
+        }
+      } catch (e) {
+        console.error("Settings load error", e);
+      }
+    }
+
+    async function restoreDefaultSettings() {
+      if (!confirm("Restore system to Default Baseline settings (Pure Images Only, Video Recording Disabled)?")) {
+        return;
+      }
+      showToast("Resetting to baseline default settings...");
+      try {
+        const res = await fetch('/api/settings/restore_defaults', { method: 'POST' });
+        const result = await res.json();
+        if (result.success) {
+          showToast("✅ Default Settings Restored (Images Only Mode)");
+          if (result.settings) {
+            applySettingsToUI(result.settings);
+          } else {
+            loadSettings();
+          }
+        } else {
+          showToast("Failed to restore default settings");
+        }
+      } catch (e) {
+        showToast("Error restoring settings");
+      }
+    }
+
+    function adjustTimer(key, delta) {
+      if (timers[key] !== undefined) {
+        timers[key] = Math.max(1, timers[key] + delta);
+        renderTimers();
+      }
+    }
+
+    function renderTimers() {
+      document.getElementById('val-PRE_EVENT_SECONDS').innerText = `${timers.PRE_EVENT_SECONDS}s`;
+      document.getElementById('val-POST_EVENT_SECONDS').innerText = `${timers.POST_EVENT_SECONDS}s`;
+      document.getElementById('val-EVENT_DEBOUNCE_SECONDS').innerText = `${timers.EVENT_DEBOUNCE_SECONDS}s`;
+    }
+
+    async function saveSettings() {
+      const updates = {
+        LIVE_VIDEO_ENABLED: document.getElementById('set-LIVE_VIDEO_ENABLED').checked,
+        VIDEO_RECORDING_ENABLED: document.getElementById('set-VIDEO_RECORDING_ENABLED').checked,
+        CONTINUOUS_RECORDING: document.getElementById('set-CONTINUOUS_RECORDING').checked,
+        EVENT_BASED_RECORDING: document.getElementById('set-EVENT_BASED_RECORDING').checked,
+        RECORD_TOGETHER: document.getElementById('set-RECORD_TOGETHER').checked,
+        RECORD_EGGS: document.getElementById('set-RECORD_EGGS').checked,
+        RECORD_MATING: document.getElementById('set-RECORD_MATING').checked,
+        RECORD_EATING: document.getElementById('set-RECORD_EATING').checked,
+        RECORD_MOVING: document.getElementById('set-RECORD_MOVING').checked,
+        SAVE_DETECTION_ANNOTATIONS: document.getElementById('set-SAVE_DETECTION_ANNOTATIONS').checked,
+        SAVE_RAW_VIDEO: document.getElementById('set-SAVE_RAW_VIDEO').checked,
+        DETECTION_IMAGES_ENABLED: document.getElementById('set-DETECTION_IMAGES_ENABLED').checked,
+        SAVE_DETECTION_IMAGES: document.getElementById('set-SAVE_DETECTION_IMAGES').checked,
+        EXTERNAL_IMAGE_ACCESS: document.getElementById('set-EXTERNAL_IMAGE_ACCESS').checked,
+        PRE_EVENT_SECONDS: timers.PRE_EVENT_SECONDS,
+        POST_EVENT_SECONDS: timers.POST_EVENT_SECONDS,
+        EVENT_DEBOUNCE_SECONDS: timers.EVENT_DEBOUNCE_SECONDS,
+      };
+
+      try {
+        const res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(updates)
+        });
+        const result = await res.json();
+        if (result.success) {
+          showToast("Settings successfully saved to config/settings.py!");
+        } else {
+          showToast("Failed to save settings: " + result.message);
+        }
+      } catch (e) {
+        showToast("Error updating settings");
+      }
+    }
+
+    // ── Startup Polling Init ──────────────────────────────────────────────────
+    updateStatusAndMetrics();
+    setInterval(updateStatusAndMetrics, 3000);
+  </script>
+</body>
+</html>

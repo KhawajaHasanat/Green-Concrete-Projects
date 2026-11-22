@@ -1,0 +1,25 @@
+# ==============================================================================
+# Falcon AI Aviary Monitoring System (VCL-1.2 KSA) - Python Dependencies
+# ==============================================================================
+
+# Computer Vision & Core Math
+opencv-python>=4.8.0
+numpy>=1.24.0
+pillow>=10.0.0
+
+# Deep Learning & Multi-Object Tracking
+ultralytics>=8.3.0
+# Note: Install CUDA-enabled PyTorch matching your NVIDIA GPU driver:
+# e.g., pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+torch>=2.0.0
+torchvision>=0.15.0
+
+# System Monitoring & Network
+psutil>=5.9.0
+requests>=2.31.0
+python-dateutil>=2.8.2
+
+# Optional Web Service / API Server (falcon_service.py)
+flask>=2.0.0
+flask-cors>=3.0.0
+waitress>=2.0.0

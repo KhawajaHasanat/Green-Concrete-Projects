@@ -67,3 +67,12 @@ $RECYCLE.BIN/
 
 **/ChromeProfile_*/
 **/Profile_*/
+
+# Falcon AI Monitoring Runtime Rules
+Falcon-AI-Monitoring/**/detections/*
+!Falcon-AI-Monitoring/**/detections/.gitkeep
+Falcon-AI-Monitoring/**/test_output/*
+!Falcon-AI-Monitoring/**/test_output/.gitkeep
+Falcon-AI-Monitoring/**/logs/*.log
+!Falcon-AI-Monitoring/**/logs/.gitkeep
+Falcon-AI-Monitoring/**/__pycache__/
