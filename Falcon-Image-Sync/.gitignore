@@ -1,0 +1,8 @@
+bin/
+obj/
+Publish/
+*.user
+*.suo
+.vs/
+*.log
+.sync_manifest_*.txt

@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FalconSync.Core", "FalconSync.Core\FalconSync.Core.csproj", "{66413A88-68DE-4147-B6B2-AD2D086B2B1D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FalconSync.Uploader", "FalconSync.Uploader\FalconSync.Uploader.csproj", "{A15CAC97-2D4C-4D47-A29A-7F376CF33FED}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FalconSync.Downloader", "FalconSync.Downloader\FalconSync.Downloader.csproj", "{EEBA9906-18CF-430C-AFE5-7731C4C18BDE}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{66413A88-68DE-4147-B6B2-AD2D086B2B1D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{66413A88-68DE-4147-B6B2-AD2D086B2B1D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{66413A88-68DE-4147-B6B2-AD2D086B2B1D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{66413A88-68DE-4147-B6B2-AD2D086B2B1D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A15CAC97-2D4C-4D47-A29A-7F376CF33FED}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A15CAC97-2D4C-4D47-A29A-7F376CF33FED}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A15CAC97-2D4C-4D47-A29A-7F376CF33FED}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A15CAC97-2D4C-4D47-A29A-7F376CF33FED}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EEBA9906-18CF-430C-AFE5-7731C4C18BDE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EEBA9906-18CF-430C-AFE5-7731C4C18BDE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EEBA9906-18CF-430C-AFE5-7731C4C18BDE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EEBA9906-18CF-430C-AFE5-7731C4C18BDE}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
