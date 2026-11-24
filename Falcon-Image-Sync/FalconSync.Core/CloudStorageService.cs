@@ -42,7 +42,9 @@ namespace FalconSync.Core
                     BucketName = _bucketName,
                     Key = remoteKey.Replace('\\', '/'),
                     FilePath = localFilePath,
-                    ContentType = GetContentType(localFilePath)
+                    ContentType = GetContentType(localFilePath),
+                    DisablePayloadSigning = true,          // Required for Cloudflare R2 compatibility
+                    DisableDefaultChecksumValidation = true // Required for Cloudflare R2 compatibility
                 };
 
                 putRequest.Metadata.Add("x-amz-meta-original-name", Path.GetFileName(localFilePath));
