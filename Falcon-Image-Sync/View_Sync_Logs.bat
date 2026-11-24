@@ -2,12 +2,16 @@
 setlocal enabledelayedexpansion
 title Falcon Central Image Sync - Live Master Log Monitor
 
-set "LOG_FILE=D:\CentralImageStorage\sync_master.log"
+set "LOG_FILE=D:\A\sync_master.log"
 
 echo ===============================================================================
 echo            FALCON AI - CENTRAL IMAGE SYNC LOG MONITOR
 echo ===============================================================================
 echo  Target Log: %LOG_FILE%
+echo  Target Directories:
+echo    - KSA:  D:\A\KSA-A
+echo    - UAE:  D:\A\UAE-A
+echo    - NOFA: D:\A\NOFA-A
 echo ===============================================================================
 echo.
 

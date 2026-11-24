@@ -18,20 +18,21 @@ namespace FalconSync.Downloader
             Console.Title = "Falcon AI - Central Image Sync Downloader (HP Laptop)";
             LoadConfiguration();
 
-            // Central single-file logger on your laptop
             _logger = new SingleFileLogger(_config.LogFilePath);
 
             _logger.Info("LAPTOP", "==================================================");
             _logger.Info("LAPTOP", "Falcon Central Image Downloader Started");
-            _logger.Info("LAPTOP", $"Target Local Directory: {_config.TargetDirectory}");
+            _logger.Info("LAPTOP", $"Cloud Endpoint: {_config.ServiceUrl}/{_config.BucketName}");
             _logger.Info("LAPTOP", $"Master Log File: {_config.LogFilePath}");
-            _logger.Info("LAPTOP", $"Polling Interval: {_config.ScanIntervalSeconds}s");
+            _logger.Info("LAPTOP", "Target Folders:");
+            foreach (var mapping in _config.ServerTargetDirectories)
+            {
+                _logger.Info("LAPTOP", $"  -> [{mapping.Key}]: {mapping.Value}");
+            }
+            _logger.Info("LAPTOP", $"Auto-Purge Cloud After Download: {(_config.DeleteFromCloudAfterDownload ? "ENABLED (Keeps cloud 100% free)" : "DISABLED")}");
             _logger.Info("LAPTOP", "==================================================");
 
-            if (!Directory.Exists(_config.TargetDirectory))
-            {
-                try { Directory.CreateDirectory(_config.TargetDirectory); } catch { }
-            }
+            EnsureTargetDirectories();
 
             try
             {
@@ -58,7 +59,14 @@ namespace FalconSync.Downloader
             {
                 try
                 {
-                    await CheckAndDownloadImagesAsync(cts.Token);
+                    if (HasSufficientDiskSpace())
+                    {
+                        await CheckAndDownloadImagesAsync(cts.Token);
+                    }
+                    else
+                    {
+                        _logger.Warning("LAPTOP", $"Low disk space on D: drive! Pausing downloads until space is freed (Requires {_config.MinFreeDiskSpaceMb} MB).");
+                    }
                 }
                 catch (OperationCanceledException)
                 {
@@ -101,42 +109,55 @@ namespace FalconSync.Downloader
                 var parts = key.Split('/', 3);
                 if (parts.Length < 3) continue;
 
-                var serverCode = parts[1]; // NOFA, ALAMARIA, UAE
+                var serverCode = parts[1].ToUpperInvariant(); // KSA, UAE, NOFA
                 var relativePath = parts[2].Replace('/', Path.DirectorySeparatorChar);
 
-                // Local destination path: D:\CentralImageStorage\{ServerCode}\{RelativePath}
-                var destinationPath = Path.Combine(_config.TargetDirectory, serverCode, relativePath);
+                // Determine target directory for this server
+                string serverTargetFolder;
+                if (_config.ServerTargetDirectories.TryGetValue(serverCode, out var mappedFolder))
+                {
+                    serverTargetFolder = mappedFolder;
+                }
+                else
+                {
+                    serverTargetFolder = Path.Combine(_config.TargetDirectory, $"{serverCode}-A");
+                }
 
+                var destinationPath = Path.Combine(serverTargetFolder, relativePath);
                 var objectSize = s3Obj.Size ?? 0;
 
-                // Check if file already exists with same size
+                // Check if file already exists locally with same size
                 if (File.Exists(destinationPath))
                 {
                     var localInfo = new FileInfo(destinationPath);
                     if (localInfo.Length == objectSize)
                     {
-                        // Already downloaded and verified
+                        // If configured to delete from cloud, clean up already downloaded cloud duplicate
+                        if (_config.DeleteFromCloudAfterDownload)
+                        {
+                            await _storage.DeleteImageAsync(key, ct);
+                        }
                         continue;
                     }
                 }
 
-                var sizeMb = (objectSize / (1024.0 * 1024.0)).ToString("0.00");
+                var sizeKb = (objectSize / 1024.0).ToString("0.0");
 
                 try
                 {
-                    _logger.Info("LAPTOP", $"Downloading [{serverCode}]: {relativePath} ({sizeMb} MB)...");
+                    _logger.Info("LAPTOP", $"Downloading [{serverCode}]: {relativePath} ({sizeKb} KB)...");
                     var success = await _storage.DownloadImageAsync(key, destinationPath, ct);
 
                     if (success)
                     {
                         downloadedThisCycle++;
-                        _logger.Success(serverCode, $"[SAVED] {relativePath} ({sizeMb} MB) -> {destinationPath}");
+                        _logger.Success(serverCode, $"[SAVED] {relativePath} ({sizeKb} KB) -> {destinationPath}");
 
-                        // Optional auto-delete from cloud after verified download
+                        // Auto-delete from cloud after verified download to keep Cloudflare R2 completely free
                         if (_config.DeleteFromCloudAfterDownload)
                         {
                             await _storage.DeleteImageAsync(key, ct);
-                            _logger.Info("CLOUD", $"[PURGED] Cloud copy removed to keep free tier clean: {key}");
+                            _logger.Info("CLOUD", $"[PURGED] Cloud copy removed: {key}");
                         }
                     }
                 }
@@ -149,6 +170,42 @@ namespace FalconSync.Downloader
             if (downloadedThisCycle > 0)
             {
                 _logger.Info("LAPTOP", $"Sync cycle completed. {downloadedThisCycle} new image(s) saved.");
+            }
+        }
+
+        private static bool HasSufficientDiskSpace()
+        {
+            try
+            {
+                var targetDir = _config.TargetDirectory;
+                var root = Path.GetPathRoot(Path.GetFullPath(targetDir));
+                if (string.IsNullOrEmpty(root)) return true;
+
+                var driveInfo = new DriveInfo(root);
+                var freeMb = driveInfo.AvailableFreeSpace / (1024 * 1024);
+                return freeMb >= _config.MinFreeDiskSpaceMb;
+            }
+            catch
+            {
+                return true;
+            }
+        }
+
+        private static void EnsureTargetDirectories()
+        {
+            foreach (var kvp in _config.ServerTargetDirectories)
+            {
+                try
+                {
+                    if (!Directory.Exists(kvp.Value))
+                    {
+                        Directory.CreateDirectory(kvp.Value);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error("LAPTOP", $"Could not create folder '{kvp.Value}': {ex.Message}");
+                }
             }
         }
 
