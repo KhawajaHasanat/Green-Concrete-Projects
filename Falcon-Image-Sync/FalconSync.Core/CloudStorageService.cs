@@ -74,7 +74,10 @@ namespace FalconSync.Core
             do
             {
                 response = await _s3Client.ListObjectsV2Async(request, ct);
-                results.AddRange(response.S3Objects);
+                if (response.S3Objects != null && response.S3Objects.Count > 0)
+                {
+                    results.AddRange(response.S3Objects);
+                }
                 request.ContinuationToken = response.NextContinuationToken;
             } while (response.IsTruncated == true);
 

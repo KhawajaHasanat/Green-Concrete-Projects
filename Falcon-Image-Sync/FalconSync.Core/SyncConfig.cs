@@ -8,8 +8,8 @@ namespace FalconSync.Core
         // Cloudflare R2 / AWS S3 Settings
         public string ServiceUrl { get; set; } = "https://d04dd71cbaabb0552f10ee29f29b5878.r2.cloudflarestorage.com";
         public string BucketName { get; set; } = "falcon-aviary-images";
-        public string AccessKeyId { get; set; } = "";
-        public string SecretAccessKey { get; set; } = "";
+        public string AccessKeyId { get; set; } = "58e3b14646c450331d14c5e0d75a18be";
+        public string SecretAccessKey { get; set; } = "59a70bf3ffb868590f447b1cb0363e2216de13c7a9e5426f380132ca0f6a6526";
 
         // Server Identity (Used by Uploader on remote servers)
         // Options: KSA, UAE, NOFA
